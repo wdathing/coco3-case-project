@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 # Copyright (c) 2026 Bill Athing
 #
-# Rebuilds the STLs in stl/ and hinged-stls/ from the OpenSCAD sources, as listed in stl_parts.txt.
+# Rebuilds the STLs in stl/, hinged-stls/ etc. from the OpenSCAD sources, as listed in stl_parts.txt.
 # Needs an OpenSCAD development snapshot ("nightly", 2024 or later) for the fast Manifold backend --
 # the 2021.01 stable release doesn't have it and would take hours, if it finished at all.
 #
@@ -61,7 +61,8 @@ jobs=${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
 # Pick the lines to build: drop comments/blank lines, then keep those whose folder or file name was asked for.
 grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' stl_parts.txt |
 awk -v want="$*" 'BEGIN { n = split(want, w, " "); for (i = 1; i <= n; i++) keep[w[i]] = 1 }
-                  n == 0 || ($1 in keep) || ($2 in keep)' > .stl_build_list.tmp
+                  n == 0 || ($1 in keep) || ($2 in keep)' |
+sed 's/"/\\"/g' > .stl_build_list.tmp   # xargs would eat the quotes of string overrides like motherboard="..."
 trap 'rm -f .stl_build_list.tmp' EXIT
 
 count=$(wc -l < .stl_build_list.tmp)

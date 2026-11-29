@@ -1,14 +1,16 @@
 # CoCo3 Streamline Case
 
-A parametric, 3D-printable replacement case for the Tandy Color Computer 3 (26-3334 motherboard), styled after
+A parametric, 3D-printable replacement case for the Tandy Color Computer 3 (26-3334 motherboard), or the CoCo 2
+"Ziggy" (26-313xA) reproduction motherboard, styled after
 the never-released "CoCo4" prototype: a low keyboard deck in front of a taller louvered tower that houses the
 motherboard and two 3.5" drive bays.
 
 ![The case: main tower and detachable keyboard shell](docs/case_preview.png)
 
-Everything is generated from OpenSCAD source ([`coco3_case.scad`](coco3_case.scad)). The motherboard outline,
-mounting holes and connector positions come from a KiCad STEP model of the real board, so the rear ports and the
-right-side cartridge slot line up with a stock CoCo3 board.
+Everything is generated from OpenSCAD source ([`coco3_case.scad`](coco3_case.scad)). The motherboard outlines,
+mounting holes and connector positions come from the KiCad models of the real boards, so the rear ports and the
+right-side cartridge slot line up with the board. Both boards fit the same case envelope; only the main case's
+insides and rear panel change between them.
 
 ## Features
 
@@ -25,14 +27,14 @@ right-side cartridge slot line up with a stock CoCo3 board.
   (RGBtoHDMI) or an HDMI bulkhead coupler.
 - **Build variants:**
   - **One-piece bottom.** The main bottom and keyboard shell print as a single part, for large printers
-    (~334 x 341 mm footprint).
+    (~334 x 354 mm footprint).
   - **Hinged lid.** The rear wall becomes part of the bottom and the top swings up on a 3 mm rod for access to the
     drives and motherboard.
 
 ## Which files to print
 
 Ready-to-print STLs are in [`stl/`](stl) (the standard case) and [`hinged-stls/`](hinged-stls) (hinged-lid
-versions of the main case parts). Pick one row from each group that applies:
+versions of the main case parts), both for the CoCo3 motherboard. Pick one row from each group that applies:
 
 | Part | Fits 250 mm bed (split) | Bigger printer (whole) |
 |---|---|---|
@@ -54,8 +56,47 @@ Plus:
 **One-piece bottom (large printers):** print `bottom_one_piece` in place of the main bottom and keyboard shell
 (and their keys/plugs), with `main_top_whole_1p` as the top. Its skirt is 5 mm taller to match.
 
-**Hinged lid:** use the main case parts (`main_bottom_*`, `main_top_*`, `main_faceplate`, `bottom_one_piece`,
-`main_top_whole_1p`) from `hinged-stls/`; everything else still comes from `stl/`.
+**Hinged lid:** use the main case parts (`main_bottom_*`, `main_top_*`, `bottom_one_piece`, `main_top_whole_1p`) from
+`hinged-stls/`; everything else still comes from `stl/`. The lid has a flat front at the drive bays, and the angled front
+is a separate solid wedge, `main_top_ramp_whole` (or `_left` + `_right`; `main_top_ramp_whole_1p` with the one-piece
+bottom), printed face down as exported with sparse infill and no support. Ten M3 screws through the lid's front wall
+thread into its back, and the two front-corner screws come up through the base into heat-set inserts in its underside.
+The two-piece hinged bottom has the faceplate built into its front wall (no `main_faceplate`). For the joystick
+port, the Ziggy has a recessed panel-mount DE-9 in its right side wall; `de9_plug` (also in `hinged-stls/`) is an
+optional dust plug for that recess, printed standing as exported. The CoCo 3 instead has an opening in the front wall,
+right of the button, for the keyboard controller board's own right-angle DE-9 (J2).
+
+Built-in breakaway supports replace slicer supports in two places on the hinged parts, so leave slicer supports off there.
+- **The lid:** a comb of thin posts stands in each drive opening. Snap it out and file the small nubs before fitting the drives.
+- **The bottom's back plate:** the video window prints closed by a knock-out panel, which also keeps the window covered until you
+  choose a video option. Push it out from the inside and trim the tab nubs.
+
+The hinged back plate has a rectangular window for the video option, so you can choose it later: print
+`video_module_rgbtohdmi` (Raspberry Pi Zero shelf), `video_module_dvio` (DV I/O panel) or `video_module_blank` (a plain
+cover) from `hinged-stls/`, for either motherboard, printed standing as exported. It fits from the inside with the lid up and is held by four M3 x 10
+screws from the outside. On a split bottom, bolt the halves together first.
+
+**CoCo 2 "Ziggy" motherboard (26-313xA):** take the main case bottom and top (`main_bottom_*`, `main_top_*`,
+`bottom_one_piece`, `main_top_whole_1p`) from [`ziggy-stls/`](ziggy-stls), or from
+[`ziggy-hinged-stls/`](ziggy-hinged-stls) for the hinged lid. Everything else, including `main_faceplate`, comes
+from `stl/` (and the hinged lid's angled front and `de9_plug` from `hinged-stls/`), as for the CoCo3.
+
+**Compact case:** a low hinged case with no drive bays: the main bottom and top from
+[`compact-stls/`](compact-stls) (CoCo 3) or [`ziggy-compact-stls/`](ziggy-compact-stls) (Ziggy); the keyboard and
+everything else from `stl/`. The lid is about 53.5 mm tall. That height is set by the hinge: opening, the lid has to
+clear the rear DIN jacks. It has its own sloped front, so there is no separate wedge.
+- **FujiNet:** the bare CoCo FujiNet board screws straight onto posts at the base's front-left (M3 self-tappers; three
+  posts on the CoCo 3, four on the Ziggy), with its buttons, LEDs, microSD and the ESP32 DevKit's micro-USB through a
+  small raised section of the front wall. Fit it after the motherboard. The 0.96" OLED stands in a pocket just to its
+  right, behind the front wall.
+- **Video:** both options are built in by default (`compact_video = "both"`; `"rgbtohdmi"` or `"dvio"` for just one).
+  The RGBtoHDMI's Pi Zero screws onto four standoffs on the floor at the rear-left, its ports out through the left side
+  wall, between the USB-C power board and the motherboard. The CoCo DV I/O panel (HDMI, RCA, two buttons) is cut into
+  the base's rear wall below JK2/JK3, turned upside down. Its board hangs on two M3 bosses under the
+  motherboard. On the Ziggy it sits under JK1, clear of the base's seam lug. Only the panel template is known, not the
+  board's size, so check the board fits before printing.
+- **Vents:** five grooves across the back of the roof, each slotted through (2 mm, with ties); none on the sides.
+  Air comes in through the floor vents and out the roof.
 
 ## Hardware
 
@@ -93,6 +134,7 @@ useful ones:
 
 | Variable | What it does |
 |---|---|
+| `motherboard` | `"26-3334"` (CoCo3) or `"26-313xA"` (CoCo 2 "Ziggy"). |
 | `part` | Which part to render. `"preview"` shows the case assembled; the full list is in the PART SELECTOR block at the end of the file. |
 | `keyboard_attached` | `false` = detachable keyboard (magnets), `true` = bolted on. |
 | `one_piece_bottom` | Fuse the main bottom and keyboard shell into one print. |
@@ -116,7 +158,8 @@ These reference files are included for convenience and are **not** covered by th
 remain under their original owners' terms:
 
 - `coco3.step`: CoCo3 motherboard model, from
-  [qbancoffee/coco_motherboards](https://github.com/qbancoffee/coco_motherboards) (GPL-3.0).
+  [qbancoffee/coco_motherboards](https://github.com/qbancoffee/coco_motherboards) (GPL-3.0). The Ziggy's data was
+  taken from the 26-313xA board in the same repository (not included here).
 - `coco4_reference.jpg`: photo of the CoCo4 prototype, used as the styling reference.
 - `Artemis v3 bezel.stl`: bezel model for the Artemis v3 keyboard.
 - `CoCo-FujiNet-Rev000.stl`: model of the CoCo FujiNet board.

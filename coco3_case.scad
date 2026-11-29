@@ -9,6 +9,9 @@
 //     - Motherboard outline, 3 standoff-hole positions+diameters, 12 named
 //       connector positions/rotations  -> parsed directly from coco3.step
 //       (KiCad STEP export of the qbancoffee/coco_motherboards 26-3334 board).
+//     - CoCo 2 "Ziggy" (26-313xA, motherboard = "26-313xA"): outline, holes and
+//       connectors from that board's coco2.kicad_pcb, body positions and
+//       underside clearances measured from its coco2.stl (same repo).
 //     - Keyboard-controller PCB outline, 5 standoff holes, connector
 //       positions -> parsed directly from Coco_pico_keyb.step (Pico-based
 //       keyboard interface board).
@@ -91,20 +94,57 @@ lip_socket_tabs_enabled = false;
 // undersides are one flat plane -- no supports. That lifts the keyboard 5mm, and the main top's front skirt (which is
 // derived from the keyboard's shelf height) grows 5mm with it: print the main top from THIS setting too
 // (stl/main_top_whole_1p.stl). No magnets, bolts or joiner keys -- keyboard_attached is ignored.
-one_piece_bottom = false;
+one_piece_bottom = true;
 // HINGED LID: the back plate (rear wall, with all its connector cutouts and the DV I/O panel) becomes part of the
 // bottom, and the rest of the top is a lid that swings up on a hinge along the rear top edge -- the drives ride up
 // with it -- for access to the drive bays and the motherboard. See HINGED LID near the seam lugs. Parts keep their
 // usual names (main_top_* = the lid, main_bottom_* / bottom_one_piece include the plate); export them to hinged-stls/.
 main_hinged = false;
+// COMPACT CASE (needs main_hinged, two-piece base): no drive bays, so the lid comes down to compact_roof_h; the FujiNet
+// PCB and its OLED live in the base's front-left corner (front wall raised there as a small bump, lid notched round
+// it); RGBtoHDMI only -- the Pi Zero sits on the floor at the rear-left, ports out through the base's left side wall.
+// Exports to compact-stls/ (CoCo 3) and ziggy-compact-stls/. See COMPACT CASE near the FujiNet tray.
+compact = false;
+// Compact case's video provision: "both" (default) -- the RGBtoHDMI Pi Zero (rear-left, ports out the left side wall) AND
+// the CoCo DV I/O panel (rear wall under the joystick jacks, mounted upside down); "rgbtohdmi" or "dvio" for one of them.
+compact_video = "both";
+assert(compact_video == "both" || compact_video == "rgbtohdmi" || compact_video == "dvio",
+       str("unknown compact_video \"", compact_video, "\" -- use \"both\", \"rgbtohdmi\" or \"dvio\""));
+drive_bays = !compact;
 // The one-piece base WITH the hinged lid gets extra strength work (all gated on this, so no other build changes):
-// solid posts up the two back corners, the decorative groove round the base's top edge filled across the back (it sat
-// under the back plate as a support-hungry notch; kept along the sides), the rear PCB ribs' wall step carried up the
-// plate as fins (the leftmost rib moved to sit centred between its two ports), and much rounder rear port openings.
+// the decorative groove round the base's top edge filled across the back (it sat under the back plate as a
+// support-hungry notch; kept along the sides), the rear PCB ribs' wall step carried up the plate as fins (the leftmost
+// rib moved to sit centred between its two ports), and rounder switch openings. (The back-corner posts, the round
+// ports' arches, the rib-aligned rear braces and the moved rib are in every hinged build / every build now.)
 onepiece_hinged = one_piece_bottom && main_hinged;
 kb_join_magnets = !one_piece_bottom && !keyboard_attached;
 kb_join_bolts   = !one_piece_bottom && keyboard_attached;
-kb_join_keys    = !one_piece_bottom;   // the stepped bow-tie keys across the keyboard/main seam
+kb_join_keys    = !one_piece_bottom && !main_hinged;   // the stepped bow-tie keys across the keyboard/main seam (not in the
+                                                        // hinged base: the user keeps the keyboard apart, and its pads needed support)
+
+/* [Motherboard] */
+// Which motherboard the case is built for. Every board shares the SAME case envelope (outer shells, top, keyboard); only
+// what is tied to the board changes: its standoffs and the supports under it, the rear-panel openings, and the cart slot's
+// exact position. See MOTHERBOARD GEOMETRY below.
+//   "26-3334"  -- CoCo 3
+//   "26-313xA" -- CoCo 2 "Ziggy" (26-3134A / 26-3136A), the qbancoffee/coco_motherboards 26-313xA board
+motherboard = "26-3334";
+is_ziggy = motherboard == "26-313xA";
+assert(motherboard == "26-3334" || is_ziggy, str("unknown motherboard \"", motherboard, "\" -- use \"26-3334\" or \"26-313xA\""));
+
+/* [Video output] */
+// What the rear panel carries above the board's connectors:
+//   "rgbtohdmi" -- a shelf for an RGBtoHDMI (Raspberry Pi Zero + its CPLD hat), ports out through the rear panel
+//   "dvio"      -- the earlier DV I/O panel (HDMI opening, RCA, two buttons, screw bosses for its board)
+video_out = "rgbtohdmi";
+assert(video_out == "rgbtohdmi" || video_out == "dvio", str("unknown video_out \"", video_out, "\" -- use \"rgbtohdmi\" or \"dvio\""));
+rgbtohdmi = video_out == "rgbtohdmi";
+// Hinged builds: the back plate gets a plain rectangular window instead, and the video option is a separate bolt-in part
+// ("video_module_rgbtohdmi" or "video_module_dvio"), so the choice can wait. video_out then only picks which one the preview shows.
+video_modular = true;
+video_mod = main_hinged && video_modular && !compact;
+assert(!compact || (main_hinged && !one_piece_bottom && rgbtohdmi),
+       "compact = true needs main_hinged = true, one_piece_bottom = false and video_out = \"rgbtohdmi\"");
 
 /* [Height stack — Multipak compatibility] */
 oem_boss_height   = 22.25;  // REAL (measured by user)
@@ -204,14 +244,14 @@ keyboard_unit_h   = 20;   // PLACEHOLDER (keyswitch travel + plate)
 keyboard_deck_margin = 10; // bezel width around the keyboard window
 
 // ============================================================================
-// MOTHERBOARD GEOMETRY (real, from coco3.step)
+// MOTHERBOARD GEOMETRY -- CoCo 3, 26-3334 (real, from coco3.step); the Ziggy's follows it
 // ============================================================================
-// board_pt() re-bases KiCad's native board coordinates (origin at a board
+// coco3_pt() re-bases KiCad's native board coordinates (origin at a board
 // corner, rear-panel connectors clustered near Y=0, board extends to
 // Y=-156.26) into a first-quadrant, rear-positive-Y frame used everywhere
 // else in this file.
 BOARD_X_OFF = 31.48;
-// board_pt is mirrored in X (248.52 - x, not x + BOARD_X_OFF) relative to
+// coco3_pt is mirrored in X (248.52 - x, not x + BOARD_X_OFF) relative to
 // the original transform. The original mapping put CN1 (cart slot) at
 // high X and labeled that "right as viewed from the front" -- but the
 // rigorous camera math for a viewer standing in front of the machine
@@ -224,9 +264,9 @@ BOARD_X_OFF = 31.48;
 // is correctly fixed as the rear (there's no ambiguity left on that point:
 // every rear-panel connector clusters there). 248.52 = board_w -
 // BOARD_X_OFF, chosen so the mirrored outline still spans exactly [0, 280].
-function board_pt(x,y) = [248.52 - x, -y];
+function coco3_pt(x,y) = [248.52 - x, -y];
 
-board_outline_raw = [
+coco3_outline_raw = [
  [217.390,-1.000],[216.390,-0.000],[1.000,0.000],[0.000,-1.000],
  [-0.000,-16.320],[1.000,-17.320],[10.200,-17.320],[10.200,-87.400],
  [-30.480,-87.410],[-31.480,-88.410],[-31.480,-92.100],[-30.480,-93.100],
@@ -238,10 +278,10 @@ board_outline_raw = [
  [248.520,-24.760],[247.520,-23.760],[233.530,-23.760],[233.530,-12.670],
  [232.530,-11.670],[217.390,-11.670]
 ];
-board_outline = [ for (p = board_outline_raw) board_pt(p[0], p[1]) ];
-board_w = 280;     // bounding-box width  (X), real
-board_d = 156.26;  // bounding-box depth  (Y), real
-board_thickness = 1.55; // real
+coco3_outline = [ for (p = coco3_outline_raw) coco3_pt(p[0], p[1]) ];
+board_w = 280;     // bounding-box width  (X), real -- the CoCo 3's; ALSO the case frame's width for every board
+coco3_board_d = 156.26;  // bounding-box depth  (Y), real
+coco3_board_thickness = 1.55; // real
 
 // standoff holes: [x, y, hole_diameter] -- real. First 3 were already known;
 // the last 2 were found by re-parsing coco3.step directly (isolating the
@@ -253,29 +293,87 @@ board_thickness = 1.55; // real
 // absorb tolerance/thermal slop); modeled here as a plain round 3.5mm hole
 // at the slot's midpoint, a reasonable simplification but not a literal
 // match if you want the oblong shape reproduced exactly.
-board_standoffs = [
+coco3_standoffs = [
   for (h = [ [239.389,-93.963,4.0], [239.389,-28.558,4.0], [-27.050,-103.160,3.5],
              [-26.760,-151.260,3.5], [243.360,-151.260,3.5] ])
-    [ board_pt(h[0],h[1])[0], board_pt(h[0],h[1])[1], h[2] ]
+    [ coco3_pt(h[0],h[1])[0], coco3_pt(h[0],h[1])[1], h[2] ]
 ];
 
 // named connectors: [refdes, x, y, z_above_board, rot_deg, kind]
 // z_above_board is the component's local Z origin from the STEP file; not
 // used for cutout height directly (panel cutouts are sized generously) but
 // kept for reference / future refinement.
-board_connectors = [
-  ["SW1", board_pt(16.30,  -9.27)[0], board_pt(16.30,  -9.27)[1],  7.31, -180, "power_switch"],
-  ["JK1", board_pt(34.74, -12.29)[0], board_pt(34.74, -12.29)[1],  1.60,  180, "din6"],
-  ["JK2", board_pt(58.08, -12.29)[0], board_pt(58.08, -12.29)[1],  1.60,  180, "din6"],
-  ["JK3", board_pt(80.74,  -1.24)[0], board_pt(80.74,  -1.24)[1],  1.60,  180, "din4"],
-  ["JK4", board_pt(103.79, -1.49)[0], board_pt(103.79, -1.49)[1], 11.76,  180, "din5"],
-  ["J5A", board_pt(176.10, -1.74)[0], board_pt(176.10, -1.74)[1],  2.87,  180, "rca"],
-  ["J5B", board_pt(191.10, -1.74)[0], board_pt(191.10, -1.74)[1],  2.87,  180, "rca"],
-  ["SW3", board_pt(161.09, -3.55)[0], board_pt(161.09, -3.55)[1],  3.50,   90, "slide_switch"],
-  ["SW2", board_pt(204.87, -3.91)[0], board_pt(204.87, -3.91)[1],  1.60,  180, "reset_button"],
-  ["CN1", board_pt(236.69,-61.13)[0], board_pt(236.69,-61.13)[1],  6.60,  -90, "cart_slot"],   // RIGHT-SIDE panel!
-  ["CN3", board_pt(230.31,-140.51)[0],board_pt(230.31,-140.51)[1], -0.09,  90, "rgb_din8"],
+coco3_connectors = [
+  ["SW1", coco3_pt(16.30,  -9.27)[0], coco3_pt(16.30,  -9.27)[1],  7.31, -180, "power_switch"],
+  ["JK1", coco3_pt(34.74, -12.29)[0], coco3_pt(34.74, -12.29)[1],  1.60,  180, "din6"],
+  ["JK2", coco3_pt(58.08, -12.29)[0], coco3_pt(58.08, -12.29)[1],  1.60,  180, "din6"],
+  ["JK3", coco3_pt(80.74,  -1.24)[0], coco3_pt(80.74,  -1.24)[1],  1.60,  180, "din4"],
+  ["JK4", coco3_pt(103.79, -1.49)[0], coco3_pt(103.79, -1.49)[1], 11.76,  180, "din5"],
+  ["J5A", coco3_pt(176.10, -1.74)[0], coco3_pt(176.10, -1.74)[1],  2.87,  180, "rca"],
+  ["J5B", coco3_pt(191.10, -1.74)[0], coco3_pt(191.10, -1.74)[1],  2.87,  180, "rca"],
+  ["SW3", coco3_pt(161.09, -3.55)[0], coco3_pt(161.09, -3.55)[1],  3.50,   90, "slide_switch"],
+  ["SW2", coco3_pt(204.87, -3.91)[0], coco3_pt(204.87, -3.91)[1],  1.60,  180, "reset_button"],
+  ["CN1", coco3_pt(236.69,-61.13)[0], coco3_pt(236.69,-61.13)[1],  6.60,  -90, "cart_slot"],   // RIGHT-SIDE panel!
+  ["CN3", coco3_pt(230.31,-140.51)[0],coco3_pt(230.31,-140.51)[1], -0.09,  90, "rgb_din8"],
 ];
+
+// ---- CoCo 2 "Ziggy", 26-313xA (real, from coco2.kicad_pcb + coco2.stl in qbancoffee/coco_motherboards 26-313xA) ----
+// Raw numbers are KiCad board coordinates (X right, Y DOWN, rear connector edge at Y=38.8); the STL uses the same X with Y
+// negated, board bottom at Z=0. ziggy_pt() is a 180deg turn into the case frame, placed so that
+//   * the DIN jacks' front faces (Y 40.9 raw) land where the CoCo 3's do (case Y 4.92) -- the rear wall and its notches
+//     don't move, and
+//   * the cart connector's mouth (X 318.04 raw) lands where the CoCo 3's does (case X 1.52), so the cart slot sits at
+//     the same depth in the side wall. Its centre comes out only 2.56 further forward than the CoCo 3's.
+// The board is 230 x 170 (CoCo 3: 280 x 156): it spans case X 0.24..230.24, leaving the left 50mm of the case empty, and
+// its front edge is 16.6 further forward. The case envelope is sized for the deeper of the two boards (case_board_d).
+// ziggy_setback then moves it back, so its rear edge (raw Y 38.8) sits against the rear ribs' wall steps the way the
+// CoCo 3's does (case Y 0.32, the steps end at 0.23) instead of 2.8 short of them. Its DIN faces end up 2.5 nearer the
+// wall than the CoCo 3's (still 4mm inside its inner face); the case envelope stays where it was.
+ziggy_setback = 2.5;
+function ziggy_pt(x, y) = [319.56 - x, y - 35.98 - ziggy_setback];
+ziggy_outline_raw = [   // Edge.Cuts, rear-left corner first, clockwise in KiCad's view
+ [89.3164,38.799],[288.3164,38.799],[288.3164,50.799],[304.3164,50.799],[304.3164,62.799],[318.4764,62.799],
+ [318.4764,136.799],[304.3164,136.799],[304.3164,159.799],[319.3164,159.799],[319.3164,208.799],[89.3164,208.799]
+];
+ziggy_outline = [ for (p = ziggy_outline_raw) ziggy_pt(p[0], p[1]) ];
+ziggy_board_d = ziggy_pt(0, 208.799)[1];   // front edge in the case frame: 170.32
+ziggy_board_thickness = 1.6;
+// Mounting holes: CN1's two 4mm flange holes (checked in the mesh: round, r 2.0) -- the same pair the CoCo 3 uses -- and
+// the two front-corner holes, 6 x 4 slots along X (modelled as a round 4mm hole at the slot centre, like the CoCo 3's).
+// There is nothing at the rear-left: the board's rear edge rests on the rear support ribs.
+ziggy_standoffs = [
+  for (h = [ [310.58,67.10,4.0], [310.58,132.50,4.0], [314.5768,204.174,4.0], [93.5545,204.049,4.0] ])
+    [ ziggy_pt(h[0],h[1])[0], ziggy_pt(h[0],h[1])[1], h[2] ]
+];
+// TODO VERIFY: the RF modulator's output jack. The board's 3D model has no modulator in it -- only its footprint, a box
+// over raw X 116..152.8 (case X 166.8..203.6). The RCA notch is put at the box's centre until the real jack is measured.
+ziggy_rf_x = ziggy_pt((116.0 + 152.8)/2, 0)[0];   // 185.2
+// Rear-panel X positions are the BODY centres measured from coco2.stl (for SW1 and the reset button the footprint origin
+// is ~3mm off the body). The slide switch is its actuator's centre. Refdes are the Ziggy's own: SW2 is the channel 3/4
+// slide switch and SW3 the reset button -- the other way round from the CoCo 3.
+ziggy_connectors = [
+  ["SW1",   ziggy_pt(100.84, 53.93)[0],  ziggy_pt(100.84, 53.93)[1],  0, 0,   "power_switch"],
+  ["JK1",   ziggy_pt(210.726, 48.199)[0], ziggy_pt(210.726, 48.199)[1], 0, 180, "din6"],      // joystick, right
+  ["JK2",   ziggy_pt(188.596, 48.199)[0], ziggy_pt(188.596, 48.199)[1], 0, 180, "din6"],      // joystick, left
+  ["JK3",   ziggy_pt(232.667, 48.199)[0], ziggy_pt(232.667, 48.199)[1], 0, 180, "din4"],      // serial
+  ["JK4",   ziggy_pt(254.796, 48.199)[0], ziggy_pt(254.796, 48.199)[1], 0, 180, "din5"],      // cassette
+  ["SW2",   ziggy_pt(167.96, 42.41)[0],  ziggy_pt(167.96, 42.41)[1],  0, 270, "slide_switch"],// channel 3/4
+  ["SW3",   ziggy_pt(277.99, 44.18)[0],  ziggy_pt(277.99, 44.18)[1],  0, 180, "reset_button"],
+  ["MDV-6", ziggy_rf_x, 0, 0, 0, "rca"],                                                       // RF modulator output, see below
+  // Cart slot: X is the CoCo 3's own (the mouths line up, see above); Y keeps the CoCo 3's 0.13 offset from the midpoint
+  // of the two flange holes (raw Y 99.80).
+  ["CN1",   coco3_pt(236.69, 0)[0], ziggy_pt(0, 99.67)[1], 0, 270, "cart_slot"],
+];
+
+// ---- The selected board ----
+board_outline    = is_ziggy ? ziggy_outline    : coco3_outline;
+board_d          = is_ziggy ? ziggy_board_d    : coco3_board_d;   // the board's FRONT edge in the case frame
+board_thickness  = is_ziggy ? ziggy_board_thickness : coco3_board_thickness;
+board_standoffs  = is_ziggy ? ziggy_standoffs  : coco3_standoffs;
+board_connectors = is_ziggy ? ziggy_connectors : coco3_connectors;
+// Depth the CASE is built around (the front wall sits case_margin in front of this), the same for every board so one
+// case fits all of them: the deepest board's front edge.
+case_board_d = max(coco3_board_d, ziggy_board_d + ziggy_setback);   // 172.82, the Ziggy's before its setback -- the CoCo 3 gets 16.6 more room at the front
 
 // ============================================================================
 // KEYBOARD-CONTROLLER PCB GEOMETRY (real, from Coco_pico_keyb.step) --
@@ -353,7 +451,10 @@ kbpcb_edge_poke  = 0.33;  // the USB jack pokes this far past the board's USB ed
 // bridge plate crosses it.
 fp_len = 140;        // window length (X), centred on the header line
 fp_z0 = 3;           // window bottom (both frames: the keyboard's floor top; main: just above its 2.4 floor)
-fp_z1 = 19;          // KEYBOARD window top only, now: the board's tallest part at the edge tops out ~z 16, and above this the keyboard's own
+kbA_de9 = true;      // board A has its own right-angle DE-9 (J2, DSUB-9 horizontal, male) at the USB edge -- opening in the
+                      // keyboard faceplate, taller window; the old panel-mount side DE-9 (kb_de9, wired from J6) is turned off
+fp_z1 = kbA_de9 ? 23 : 19;   // KEYBOARD window top only. 19 was set by the old tallest part at the edge (~z 16); J2's flange
+                      // tops out at z 20.0 and its plug opening at 20.9, so 23 leaves a ~2mm strip of plate above it. Above this the keyboard's own
                       // tunnel roof continues (see kb_plate_slot()). The main bottom uses main_fp_z1 below instead -- its front wall is only
                       // parting_h (21.85) tall, and fp_z1=19 left just a ~2.85mm sliver of wall above the window there, too thin to survive
                       // printing/handling. main_fp_z1 runs the window and plate all the way up to the parting line instead, removing that
@@ -413,7 +514,7 @@ module fp_finger_slots(x0, x1, y0, z0) {
 module main_footprint_2d(margin, rear = margin) {
     translate([-margin, -rear])
         offset(r = corner_r) offset(delta = -corner_r)
-            square([board_w + 2*margin, board_d + margin + rear]);
+            square([board_w + 2*margin, case_board_d + margin + rear]);
 }
 
 module solid_from_footprint(margin, z0, z1, rear = margin) {
@@ -709,7 +810,12 @@ bay_face_z0  = parting_h + 6 + 19.05 + (top_skirt_h - top_skirt_h_base); // rise
                                            // with it, since rear_tower_h is still derived
                                            // from bay_face_z0 + floppy_face_h + roof margin
 bay_face_z1  = bay_face_z0 + floppy_face_h;
-rear_tower_h = bay_face_z1 + 8;          // + roof clearance above the bays
+// Compact: not the cart slot (top z 46.85 -> 50 would do) but the hinge sets this. The lid's material round the axis
+// (barrel r 5 + 0.4) sweeps the whole circle about it while opening, and must stay clear of the rear DIN jacks' tops
+// (z 42.67, reaching back to y 1.24 on the CoCo 3, 2.22 on the Ziggy -- from the meshes): axis z >= 42.67 + 5.8 = 48.5.
+// The barrel also has to sit over the DIN openings (top 41.85): 1.2 of plate is left between them under a lid knuckle.
+compact_roof_h = 53.5;
+rear_tower_h = compact ? compact_roof_h : bay_face_z1 + 8;          // + roof clearance above the bays
 // The drive openings' bottom edge, projected back as a horizontal plane: the drive screw-hole heights
 // (floppy_screw_z_offsets) are measured up from THIS line, not from the surround's bottom edge (bay_face_z0).
 floppy_opening_z0 = bay_face_z0 + floppy_bay_margin_v - floppy_fit_clear_h/2;
@@ -725,20 +831,27 @@ front_deck_h = parting_h + top_skirt_h;  // front wall height (the "skirt")
 // tower actually begins. top_slope_deg is measured from VERTICAL (per
 // direction), so run = rise * tan(angle) here, not rise / tan(angle).
 top_ramp_run   = (rear_tower_h - front_deck_h) * tan(top_slope_deg);
-top_front_wall_y = board_d + case_margin; // same value as main_front_y (defined
+top_front_wall_y = case_board_d + case_margin; // same value as main_front_y (defined
                                             // later) -- recomputed here since
                                             // top-level plain expressions
                                             // evaluate in file order, and
                                             // main_front_y isn't assigned yet
                                             // at this point in the file.
 
-main_depth = board_d + case_margin + rear_margin;
+main_depth = case_board_d + case_margin + rear_margin;
 main_break2_y = top_front_wall_y;         // no flat front section at all -- the ramp
                                             // runs straight to the front wall itself
-main_break1_y = max(main_break2_y - top_ramp_run, 5); // clamped so it can never go
+main_break1_y_sloped = max(main_break2_y - top_ramp_run, 5); // clamped so it can never go
                                                           // negative/degenerate if the
                                                           // ramp run ever exceeds the
                                                           // available depth
+// The plane the drive bays are exposed on: where the top_slope_deg slope passes the top of the bay opening.
+main_bay_plane_y = min(max(main_break1_y_sloped + (bay_face_z1 - rear_tower_h) * (main_break2_y - main_break1_y_sloped)
+                                                  / (front_deck_h - rear_tower_h),
+                           main_break1_y_sloped), main_break2_y);
+// Hinged builds: the flat roof runs on to that plane, the lid ends there with a flat front, and the slope is the wedge
+// bolted to it (main_top_ramp) -- from the roof's front edge straight down to the front wall, so a little steeper.
+main_break1_y = main_hinged && !compact ? main_bay_plane_y : main_break1_y_sloped;   // compact: the lid has its own slope
 
 // Shared Y positions for the wrap-around groove pattern (see
 // main_louvers(), which builds the whole continuous side-corner-top sweep
@@ -747,11 +860,11 @@ function groove_y_positions(n, slot_w, gap, center_y) =
     let(total = n*slot_w + (n-1)*gap)
     [for (i = [0:n-1]) center_y - total/2 + i*(slot_w+gap)];
 groove_pitch = louver_w + louver_gap;
-groove_span = main_break1_y * 0.95; // per direction: "3 or four more" grooves,
+groove_span = main_break1_y_sloped * 0.95; // per direction: "3 or four more" grooves,
                                        // continuing across the top and around to
                                        // the other side -- wider span than before
 groove_count = max(1, min(louver_count, floor((groove_span + louver_gap) / groove_pitch))) + 4;
-groove_center_y = main_break1_y / 2;
+groove_center_y = main_break1_y_sloped / 2;
 groove_ys = groove_y_positions(groove_count, louver_w, louver_gap, groove_center_y);
 
 // Y=0 is the REAR (connector) edge, so the tall louvered tower -- which
@@ -968,8 +1081,9 @@ module main_ceiling_fillet_protect() {
     ceil_front = front_deck_h - wall;
     // rear wall -- flat, entirely within the flat-roof zone
     round_top_edge_x(rear_inner_y, r, right_inner_x - r, left_inner_x + r, ceil_rear);
-    // front wall -- flat at the skirt's own height
-    round_top_edge_x_neg(front_inner_y, r, right_inner_x - r, left_inner_x + r, ceil_front);
+    // front wall -- flat at the skirt's own height (compact: not -- the lid's slope comes right down to the front wall,
+    // so this fillet would hang down inside the case onto the FujiNet and the OLED)
+    if (!compact) round_top_edge_x_neg(front_inner_y, r, right_inner_x - r, left_inner_x + r, ceil_front);
     // side walls -- swept the full length, following the ramp's own slope
     round_ceiling_edge_y_swept(right_inner_x, 1, r, rear_inner_y - r, front_inner_y + r, ceil_rear, ceil_front);
     round_ceiling_edge_y_swept(left_inner_x, -1, r, rear_inner_y - r, front_inner_y + r, ceil_rear, ceil_front);
@@ -1048,7 +1162,32 @@ module groove_horizontal_top(z, y, x0, x1) {
     translate([x0, y, z]) rotate([0,90,0]) cylinder(r = groove_r, h = x1 - x0);
 }
 
+// Compact: the lid is too low for the side vents (they'd be ~4.6mm tall on the left, none on the cart side) and the
+// roof grooves were only 1.5 deep in the 2.4 roof -- next to no exhaust for the floor vents. So: 5 grooves on the roof
+// only (no side/corner sweep), at the back over the connectors, each with a through-slot down its middle. Ties every
+// ~45mm keep the roof strips joined (it carries a monitor); the 30.5 roof rib sits in the gap between groove 3 and 4.
+compact_vent_ys   = [10, 17, 24, 37, 44];
+compact_vent_slot = 2.0;    // through-slot width, inside the 3mm groove
+compact_vent_tie  = 5;      // solid tie across each slot
+compact_vent_segs = 6;
+module compact_roof_vents() {
+    x0 = -case_margin + edge_fillet_r + 2;
+    x1 = board_w + case_margin - edge_fillet_r - 2;
+    seg = (x1 - x0 - 4 - (compact_vent_segs - 1)*compact_vent_tie) / compact_vent_segs;
+    for (y = compact_vent_ys) {
+        groove_horizontal_top(rear_tower_h, y, x0, x1);
+        for (x = [x0, x1]) translate([x, y, rear_tower_h]) sphere(r = groove_r, $fn = 24);
+        for (i = [0 : compact_vent_segs - 1])
+            translate([x0 + 2 + i*(seg + compact_vent_tie), y - compact_vent_slot/2, rear_tower_h - wall - 1])
+                cube([seg, compact_vent_slot, wall + 2]);
+    }
+}
+assert(!compact || min([for (y = compact_vent_ys) abs(y - lid_roof_ribs[0][0])]) >= lid_rib_t/2 + groove_r + 1,
+       "Compact roof vents: a slot lands on the 30.5 roof rib");
+
 module main_louvers() {
+  if (compact) compact_roof_vents();
+  else {
     // Vents go on the left/right side walls only -- per direction, no
     // vents on the back wall. Only the portion of the tower that's part of
     // the TOP shell (parting_h..rear_tower_h) is available for the bank.
@@ -1081,6 +1220,7 @@ module main_louvers() {
         groove_corner_sweep(max_x - r, rear_tower_h - r, r, 0, 90, y);
         groove_horizontal_top(rear_tower_h, y, top_x0, top_x1);
     }
+  }
 }
 
 // U-shaped notches open at the TOP shell's own bottom rim (parting_h),
@@ -1091,11 +1231,17 @@ module main_louvers() {
 // just an open channel with zero overhang, no supports needed. Sizes are
 // still the same placeholder commodity-connector envelopes flagged in the
 // file header -- only the shape (closed hole -> open notch) changed here.
-module rim_notch_y(x, wall_y, width, height, depth, r = 0) {
+module rim_notch_y(x, wall_y, width, height, depth, r = 0, arch = false) {
     // r > 0: rounded-corner cutout (per direction, "round them off a bit"),
     // reusing the same rounded_rect_prism_y() helper the floppy bay notch
     // uses. r = 0 (default): the original sharp-cornered cutout.
-    if (r > 0)
+    // arch: an upside-down U -- a full half circle across the top, square bottom corners (the round connectors).
+    if (arch)
+        hull() {
+            translate([x - width/2, wall_y, parting_h - 1]) cube([width, depth, height + 1 - width/2]);
+            translate([x, wall_y, parting_h + height - width/2]) rotate([-90, 0, 0]) cylinder(d = width, h = depth, $fn = 96);
+        }
+    else if (r > 0)
         rounded_rect_prism_y(x - width/2, x + width/2, parting_h - 1, parting_h + height, wall_y, wall_y + depth, r);
     else
         translate([x - width/2, wall_y, parting_h - 1])
@@ -1105,7 +1251,7 @@ module rim_notch_x(wall_x, y, width, height, depth, dir = -1, taper = 0, taper_g
     // dir=-1: wall_x is a max-X (right, in the old pre-mirror sense) wall,
     //         cut inward toward -X.
     // dir=+1: wall_x is a min-X wall, cut inward toward +X. Cart slot uses
-    //         this now that it's on the min-X wall (post board_pt mirror).
+    //         this now that it's on the min-X wall (post board mirror).
     // taper > 0: flares the opening at the wall's own OUTER face, wider by
     //            taper_grow (total, split across width and height) right
     //            at the surface, narrowing back down to the nominal
@@ -1330,12 +1476,36 @@ cn3_cutout_x = 255;
 // J5A, whose notch would overlap it. Same size as the RCA notches (10.5 x 16, rounded). rf_side = -1 flips it to the J5A side.
 rf_gap_from_sw3 = 7;
 rf_side = 1;
-sw3_x = [for (c = board_connectors) if (c[0] == "SW3") c[1]][0];
+sw3_x = [for (c = coco3_connectors) if (c[0] == "SW3") c[1]][0];   // CoCo 3 only (the Ziggy's SW3 is its reset button)
 sw3_shift = -3;   // moves the CUTOUT only (not the real connector's pad, still at sw3_x) -- per direction, "3mm to the right"
                   // (-X, per this model's own RIGHT/LEFT labels -- see orientation_labels()). Narrows the gap to J5B's neighbour
-                  // J5A from 4.76mm to 1.76mm -- now one of the gaps main_top_rear_gussets() below reinforces.
+                  // J5A from 4.76mm to 1.76mm.
 sw3_cutout_x = sw3_x + sw3_shift;
 rf_x  = sw3_cutout_x + rf_side*(10/2 + rf_gap_from_sw3 + 10.5/2);
+rf_notch = !is_ziggy;   // the Ziggy's RF jack is its modulator's own, in board_connectors
+// The channel 3/4 slide switch's opening in the rear wall (CoCo 3 SW3, Ziggy SW2). Off on the Ziggy: the wall stays closed,
+// with a pocket in its inside face for the slider, which reaches 1.9mm into the 2.4 wall (to y -3.69, from coco2.stl; its
+// tip is 5 x 4 at z 27.7..31.7). The pocket leaves a 0.5 skin outside, which the slider's tip just touches (0.02mm).
+// The CoCo 3's switch isn't measured, so it keeps its opening.
+ch_switch_cutout = !is_ziggy;
+ziggy_ch_skin = 0.5;
+module ziggy_ch_pocket(x) {
+    yi = -rear_margin + wall;   // the wall's inside face
+    z0 = main_hinged ? 27.2 : parting_h - 1;   // the plain top drops on from above: open at its bottom edge
+    translate([x - 3, -rear_margin + ziggy_ch_skin, z0]) cube([6, yi + 1 - (-rear_margin + ziggy_ch_skin), 32.3 - z0]);
+}
+// Ziggy power switch and reset button: openings sized to what actually passes through the rear wall (measured from
+// coco2.stl: the power switch's lever 8.9 x 8.9 at z 25.8..34.7, the reset button's 4 x 4 plunger at z 26.7..30.7), about
+// 0.5 clear each side: [width, z0, z1]. A window in the hinged builds (the back plate is part of the bottom, the board
+// goes in tilted); the plain top drops on from above, so there it stays a notch open at the bottom edge, up to z1.
+ziggy_sw1_open   = [10,  25.3, 35.2];
+ziggy_reset_open = [5.5, 26.0, 31.5];
+module ziggy_switch_cut(x, o, depth) {
+    if (main_hinged) rounded_rect_prism_y(x - o[0]/2, x + o[0]/2, o[1], o[2], -rear_margin, -rear_margin + depth, 1);
+    else rim_notch_y(x, -rear_margin, o[0], o[2] - parting_h, depth, 1);
+}
+// Where a rear-panel connector's opening is cut: at the part itself, except the CoCo 3's relocated CN3 and shifted SW3.
+function rear_cut_x(c) = is_ziggy ? c[1] : (c[0] == "CN3") ? cn3_cutout_x : (c[0] == "SW3") ? sw3_cutout_x : c[1];
 
 // ---- DV I/O PANEL on the rear face of the top (from "coco-dv io template.png") ----
 // The drawing is a 61 x 53 panel seen from outside (from behind), origin bottom-left; centreline at 44 up. Features are
@@ -1345,7 +1515,12 @@ rf_x  = sw3_cutout_x + rf_side*(10/2 + rf_gap_from_sw3 + 10.5/2);
 //   * two 6mm button holes, a 9.5mm RCA hole, the HDMI opening (18.5 x 7.5 with 3mm bottom chamfers)
 //   * the outermost two holes are the button board's screws: M3 self-tapping bosses standing dvio_boss_h proud of the wall
 dvio_tw = 61;
-dvio_cx = rf_x;
+// The modular window's width: the Pi's board end to end plus 0.6 (see VIDEO MODULES below). Left of the old Pi position so
+// the frame's right-hand screws stay clear of the back plate's seam lug at X 129.
+video_win_x0 = 55.4;
+video_win_x1 = 121.6;
+// the Ziggy's sits at the same spot: up there (z 62+) it is clear of every board's openings. Modular: centred in the window.
+dvio_cx = video_mod ? (video_win_x0 + video_win_x1)/2 : rf_x;
 dvio_low_z = 40;
 dvio_boss_d = 7;
 dvio_boss_h = 5;
@@ -1380,24 +1555,179 @@ module main_dvio_boss_holes() {
     }
 }
 
-// ---- Triangular gussets between every pair of adjacent rear-panel cutouts ----
-// Each pair of neighbouring cutouts leaves a thin, full-height (uncut) fin of wall between them -- as little as ~1.8mm
-// wide now that SW3 moved -- with nothing bracing it front-to-back. A gusset centred on each gap ties it to the roof:
-// full contact with the fin down its whole height (rise), widest (gusset_run) right at the roof and tapering to a knife
-// edge at the bottom -- same "widest at the bed, narrows as it grows" shape as the drive-bracket cross braces, so it
-// needs no support when the top prints roof-down. gusset_w (3mm) is only ever a target: whatever falls inside a
-// neighbouring cutout is trimmed away automatically since this is added to the union BEFORE the notches are cut.
+// ---- RGBtoHDMI SHELF (video_out = "rgbtohdmi"), in place of the DV I/O panel ----
+// A Raspberry Pi Zero (65 x 30, M2.5 holes 58 x 23 on 3.5 from the edges) with the RGBtoHDMI hat on its GPIO header, lying
+// on a shelf off the rear wall's inner face with its port edge to the wall: the mini-HDMI and both micro-USBs (data and
+// power) come out through openings in the rear panel. Its SD card is at the left end (low X), reached with the top off /
+// lid up. Port positions from the Pi Zero drawing, cross-checked against Base_003.scad (a stand-alone case for the board).
+// X: as near the old panel as fits with the board's right end clear of the hinged back plate's seam lug (X 129..140),
+// which moves up above the shelf in this build (see main_seam_lugs_bottom). Y: behind the drives (they start at y 38.7).
+// Its brackets are the rear wall braces (main_rear_braces()) under it, carried out to its underside.
+rpi_w = 65;  rpi_d = 30;
+rpi_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]];   // [along from the SD end, in from the port edge]
+rpi_ports = [[12.4, 14, 8], [41.4, 10.5, 8], [54, 10.5, 8]];        // [along, opening w, h]: mini-HDMI, USB data, USB power
+                                                                    // (room for a cable's moulding to reach the jack)
+rpi_port_zc     = 3.0;   // jack centre above the board's underside
+rpi_x0          = video_mod ? video_win_x0 + 0.6 : 62;    // board's SD end
+rpi_wall_gap    = 1;     // board edge -> wall inner face (the jacks overhang the edge a little)
+rpi_standoff_h  = 4;
+rpi_standoff_d  = 6.5;
+m25_pilot_d     = (screw_mount_type == "heat_set") ? 3.6 : 2.2;
+rpi_shelf_t     = 3;
+rpi_shelf_margin = 2;    // shelf beyond the board, each end and in front
+rpi_shelf_z     = parting_h + 33;   // shelf top (54.85): 9mm over the Ziggy's DIN jacks (tops ~42.7) at its underside
+rpi_y_in        = -rear_margin + wall;
+rpi_y0          = rpi_y_in + rpi_wall_gap;
+rpi_z0          = rpi_shelf_z + rpi_standoff_h;   // board underside
+rpi_shelf_x0    = rpi_x0 - rpi_shelf_margin;
+rpi_shelf_x1    = rpi_x0 + rpi_w + rpi_shelf_margin;
+rpi_shelf_y1    = rpi_y0 + rpi_d + rpi_shelf_margin;
+function rpi_under_shelf(x) = rgbtohdmi && !compact && x > rpi_shelf_x0 && x < rpi_shelf_x1;
+module main_rpi_shelf() {
+    y0 = video_mod ? rpi_y_in + video_face_gap : rpi_y_in - 0.5;   // modular: sits against the wall rather than growing out of it
+    translate([rpi_shelf_x0, y0, rpi_shelf_z - rpi_shelf_t])
+        cube([rpi_shelf_x1 - rpi_shelf_x0, rpi_shelf_y1 - y0, rpi_shelf_t]);
+    for (h = rpi_holes)
+        translate([rpi_x0 + h[0], rpi_y0 + h[1], rpi_shelf_z - 0.01]) cylinder(d = rpi_standoff_d, h = rpi_standoff_h + 0.01);
+}
+module main_rpi_port_cutouts() {
+    for (p = rpi_ports)
+        rounded_rect_prism_y(rpi_x0 + p[0] - p[1]/2, rpi_x0 + p[0] + p[1]/2,
+                             rpi_z0 + rpi_port_zc - p[2]/2, rpi_z0 + rpi_port_zc + p[2]/2,
+                             -rear_margin - 1, rpi_y_in + 1, 2);
+}
+module main_rpi_standoff_holes() {   // blind, from the standoff top 2mm into the shelf
+    for (h = rpi_holes)
+        translate([rpi_x0 + h[0], rpi_y0 + h[1], rpi_shelf_z - 2]) cylinder(d = m25_pilot_d, h = rpi_standoff_h + 2.1, $fn = 32);
+}
+// The video-output provision, whichever it is: what is added to the rear wall, and what is cut from it.
+module main_video_mounts(tip = 1) { if (!video_mod && !compact) { if (rgbtohdmi) main_rpi_shelf(); else main_dvio_bosses(tip); } }   // compact: cpi_mounts() in the base
+module main_video_cutouts() {
+    if (video_mod)      main_video_window();
+    else if (compact)   { if (cpi_on) cpi_cutouts(); }
+    else if (rgbtohdmi) { main_rpi_port_cutouts(); main_rpi_standoff_holes(); }
+    else                { main_dvio_cutouts(); main_dvio_boss_holes(); }
+}
+
+// ---- VIDEO MODULES (video_mod: hinged builds) ----
+// The back plate has a rectangular window; a module's plug fills it flush with the outside, and a frame behind the wall
+// takes four M3 x 10 screws from outside. The frame stops at the window's sides, top and bottom, so the Pi's port edge can
+// stay 1mm behind the wall. Fitted from inside with the lid up, after the plate's halves are bolted (the seam screw goes in along
+// the window's inner face). Both print standing as modelled, frame bottom on the bed: the window's sill is a
+// 45-degree slope so the plug's underside needs no support. Parts are the same for every motherboard.
+video_win_z0    = parting_h + 34.15;   // the sill at the outer face (56): just under the Pi's lowest port opening
+video_win_z1    = parting_h + 58.65;   // lintel (80.5): just over the DV I/O panel's buttons, under the knuckle chins
+video_win_z_in  = video_win_z0 - wall; // the sill at the inner face
+video_fit       = 0.2;                 // window oversize each side
+video_face_gap  = 0.1;                 // frame back from the wall's inner face (screws pull it up)
+video_frame_t   = 3;
+video_frame_x0  = 48.3;
+video_frame_x1  = 128.7;               // the seam lug starts at X 129
+video_frame_z0  = rpi_shelf_z - rpi_shelf_t;   // shelf underside
+video_frame_z1  = video_win_z1 + 2;
+video_pad_d     = 7;
+video_pad_l     = 9;
+video_screw_xs  = [52, 125];
+video_screw_zs  = [60, 77];
+video_screw_clear_d = 3.4;
+function video_under_frame(x) = video_mod && x + rear_brace_w/2 > video_frame_x0 - 0.3 && x - rear_brace_w/2 < video_frame_x1 + 0.3;
+// The window's/plug's section along X; e_out and e_in carry it past the wall faces, on along the sill's slope.
+// c moves the sill down and the top up (c_top: the top separately).
+module video_section(x0, x1, c, e_out, e_in, c_top = undef) {
+    yo = -rear_margin;  yi = rpi_y_in;
+    ct = is_undef(c_top) ? c : c_top;
+    function zs(y) = video_win_z0 - (y - yo) - c;
+    translate([x0, 0, 0]) rotate([90, 0, 90]) linear_extrude(height = x1 - x0)
+        polygon([[yo - e_out, zs(yo - e_out)], [yo - e_out, video_win_z1 + ct], [yi + e_in, video_win_z1 + ct], [yi + e_in, zs(yi + e_in)]]);
+}
+// KNOCK-OUT: the window prints filled by a panel, as a PC case's punch-outs: a slot round it, held by small tabs on the
+// inner half of the wall (their nubs stay inside). The panel is the window top's support while the bottom prints (it
+// bridges onto the panel across breakaway_z_gap), and the cover until a video module is fitted: push it out from inside
+// and trim the nubs. video_knockout = false cuts the window open.
+video_knockout       = true;
+breakaway_z_gap      = 0.3;    // over a built-in breakaway support: ~1 layer at 0.2-0.3mm layers. Bigger lifts off easier, droops more
+video_ko_slot        = 0.4;    // the slot round the panel's sides and sloped bottom (square to the surface)
+video_ko_tab_w       = 1.5;
+video_ko_tab_d       = 1.0;    // tab depth, from the inner face
+video_ko_sill_tab_xs = [62, 75, 88.5, 102, 115];
+module video_knockout_panel() {
+    s = video_ko_slot;
+    video_section(video_win_x0 - video_fit + s, video_win_x1 + video_fit - s, video_fit - s*sqrt(2), 1, 0.5,
+                  c_top = video_fit - breakaway_z_gap);
+}
+module video_knockout_tabs() {
+    yi = rpi_y_in;  y0 = yi - video_ko_tab_d;  zin = video_win_z_in - video_fit;   // the sill at the inner face
+    for (x = video_ko_sill_tab_xs)
+        translate([x - video_ko_tab_w/2, y0, zin - 2]) cube([video_ko_tab_w, video_ko_tab_d + 0.5, 4]);
+    for (x = [video_win_x0 - video_fit - 0.5, video_win_x1 + video_fit - video_ko_slot - 0.5])
+        translate([x, y0, (video_win_z0 + video_win_z1)/2 - video_ko_tab_w/2]) cube([video_ko_slot + 1, video_ko_tab_d + 0.5, video_ko_tab_w]);
+}
+module main_video_window() {
+    difference() {
+        video_section(video_win_x0 - video_fit, video_win_x1 + video_fit, video_fit, 1, 0.5);
+        if (video_knockout) { video_knockout_panel(); video_knockout_tabs(); }
+    }
+    for (x = video_screw_xs, z = video_screw_zs)
+        translate([x, -rear_margin - 1, z]) rotate([-90, 0, 0]) cylinder(d = video_screw_clear_d, h = wall + 2, $fn = 32);
+}
+module video_module_body() {
+    yi = rpi_y_in + video_face_gap;
+    video_section(video_win_x0, video_win_x1, 0, 0, 0.5);
+    difference() {
+        translate([video_frame_x0, yi, video_frame_z0])
+            cube([video_frame_x1 - video_frame_x0, video_frame_t, video_frame_z1 - video_frame_z0]);
+        translate([video_win_x0 + 0.5, yi - 1, video_win_z_in + 0.5])
+            cube([video_win_x1 - video_win_x0 - 1, video_frame_t + 2, video_win_z1 - video_win_z_in - 1]);
+    }
+    for (x = video_screw_xs, z = video_screw_zs)
+        translate([x, yi, z]) rotate([-90, 0, 0]) hull() {   // tapers toward the bed
+            cylinder(d = video_pad_d, h = video_pad_l, $fn = 48);
+            translate([0, 1.5*video_pad_d/2, 0]) cylinder(d = 0.2, h = video_pad_l);
+        }
+}
+module video_module_screw_pilots() {
+    for (x = video_screw_xs, z = video_screw_zs)
+        translate([x, rpi_y_in, z]) rotate([-90, 0, 0]) cylinder(d = m3_pilot_d, h = video_pad_l, $fn = 32);
+}
+module video_module_rgbtohdmi() {
+    yi = rpi_y_in + video_face_gap;
+    difference() {
+        union() {
+            video_module_body();
+            main_rpi_shelf();
+            // gussets at the shelf's ends; short of the SD card's path on the left, the same on the right
+            for (x = [rpi_shelf_x0, rpi_shelf_x1 - 1.5])
+                translate([x, 0, 0]) rotate([90, 0, 90]) linear_extrude(height = 1.5)
+                    polygon([[yi, rpi_shelf_z + 12], [yi, rpi_shelf_z - 0.2], [yi + 9, rpi_shelf_z - 0.2]]);
+        }
+        main_rpi_port_cutouts();
+        main_rpi_standoff_holes();
+        video_module_screw_pilots();
+    }
+}
+module video_module_blank() {   // closes the window when neither option is fitted
+    difference() { video_module_body(); video_module_screw_pilots(); }
+}
+module video_module_dvio() {
+    difference() {
+        union() { video_module_body(); main_dvio_bosses(-1); }
+        main_dvio_cutouts();
+        main_dvio_boss_holes();
+        video_module_screw_pilots();
+    }
+}
+
+// ---- Rear-panel cutouts, sorted, and the gaps between them ----
+// (The gaps used to carry a triangular gusset each; the braces are now lined up on the PCB ribs instead -- see
+// main_rear_braces() below. rear_gaps() still places the leftmost CoCo 3 rib.)
 gusset_w = 3;
-gusset_run = 8;
 function rear_cutout_hw(kind) =
     (kind == "din6" || kind == "din4" || kind == "din5" || kind == "rgb_din8") ? 15.9/2 :
     (kind == "rca") ? 10.5/2 : (kind == "power_switch") ? 14/2 : (kind == "slide_switch") ? 10/2 :
     (kind == "reset_button") ? 10.5/2 : 0;
 rear_cutouts_raw = concat(
-    [for (c = board_connectors) if (c[5] != "cart_slot")
-        let (x = (c[0] == "CN3") ? cn3_cutout_x : (c[0] == "SW3") ? sw3_cutout_x : c[1])
-        [x, rear_cutout_hw(c[5])]],
-    [[rf_x, 10.5/2]]);
+    [for (c = board_connectors) if (c[5] != "cart_slot") [rear_cut_x(c), rear_cutout_hw(c[5])]],
+    rf_notch ? [[rf_x, 10.5/2]] : []);
 function insert_sorted_x(lst, item) = len(lst) == 0 ? [item] :
     item[0] <= lst[0][0] ? concat([item], lst) : concat([lst[0]], insert_sorted_x([for (i = [1:len(lst)-1]) lst[i]], item));
 function sort_by_x(lst) = len(lst) == 0 ? [] : insert_sorted_x(sort_by_x([for (i = [1:len(lst)-1]) lst[i]]), lst[0]);
@@ -1411,67 +1741,89 @@ gusset_gap_clr = 0.3;
 function rear_gaps() = [for (i = [0 : len(rear_cutouts_sorted)-2])
     let (e0 = rear_cutouts_sorted[i][0] + rear_cutouts_sorted[i][1], e1 = rear_cutouts_sorted[i+1][0] - rear_cutouts_sorted[i+1][1])
     if (e1 - e0 > 0.5) [(e0 + e1) / 2, min(gusset_w, e1 - e0 - 2*gusset_gap_clr)]];
-module main_top_rear_gusset(gx, w = gusset_w) {
-    // y_wall is the wall's own inner face -- the gusset's vertical edge sits exactly there by design (flush against it).
-    y_wall = -rear_margin + wall;
-    z_ceil = rear_tower_h - wall + 0.4;   // sinks a hair into the roof so it fuses
-    z_low  = parting_h + 1;               // stops just above the parting line
-    translate([gx - w/2, 0, 0]) rotate([90, 0, 90]) linear_extrude(height = w)
-        polygon([[y_wall, z_ceil], [y_wall + gusset_run, z_ceil], [y_wall, z_low]]);
+// ---- REAR WALL BRACES -- one up the rear wall above each PCB rib ----
+// Each rib (rear_rib_positions) ends at the wall in a step rib_wall_bump_h high and rib_wall_bump_run deep -- the notch
+// the board's rear edge sits in. Its brace carries that step straight on up the wall (never thinning down onto the
+// wall itself): at the bottom it is exactly the step's depth, then it flares out at 45 degrees to rear_brace_run --
+// from the bottom where nothing on the board is beside it, else from just above the parts beside it
+// (rear_brace_flare_h, from the boards' meshes) -- and runs on up:
+//   * the top (not hinged): into the roof;
+//   * the hinged back plate: to just under the hinge, or, at X where the plate has a knuckle, up into that knuckle's
+//     chin (it ends rear_brace_knuckle_run deep, inside the chin's 45-degree face);
+//   * under the RGBtoHDMI shelf: to the shelf's underside -- its brackets -- as deep as the flare gets by then;
+//   * under the DV I/O panel (video_out = "dvio"): stops gusset_stub_h above the parting line, clear of the panel.
+// Prints either way up: floor-down (the hinged plate) the flare is a 45-degree overhang; roof-down (the top) it
+// narrows toward the free end.
+rear_brace_w   = 2.4;   // = rear_rib_w (defined further down, so not usable here)
+rear_brace_run = 8;
+rear_brace_knuckle_run = 6;
+gusset_stub_h  = 30;
+// [rib X, height above the board's underside a 45-degree flare must start from to clear the parts beside it by 0.5],
+// worked out from coco3.stl / coco2.stl (the latter with ziggy_setback). The ribs between DIN jacks; the rest are clear.
+rear_brace_flare_h = is_ziggy ? [[75.8, 21], [119.9, 20]] : [[223.475, 21], [179.11, 22]];
+function rear_brace_z0() = standoff_height + rib_wall_bump_h;
+function rear_brace_flare_z(x) = let (m = [for (f = rear_brace_flare_h) if (abs(f[0] - x) < 0.5) f[1]])
+    max(rear_brace_z0(), len(m) > 0 ? standoff_height + m[0] : 0);
+function rear_brace_under_dvio(x) = !rgbtohdmi && x > dvio_cx - dvio_tw/2 && x < dvio_cx + dvio_tw/2;
+function rear_brace_on_knuckle(x) = len([for (i = [0 : hinge_n - 1]) if (!hinge_is_lid(i))
+    let (sg = hinge_seg(i)) if (x - rear_brace_w/2 > sg[0] + hinge_gap && x + rear_brace_w/2 < sg[1] - hinge_gap) i]) > 0;
+module rear_brace(x, D, z_top) {
+    yw = -(rear_margin - wall);  z0 = rear_brace_z0();  d0 = rib_wall_bump_run;  zf = rear_brace_flare_z(x);
+    Dd = min(D, d0 + max(0, z_top - zf));   // as deep as the flare gets before z_top
+    translate([x - rear_brace_w/2, 0, 0]) rotate([90, 0, 90]) linear_extrude(height = rear_brace_w)
+        polygon(Dd < D ? [[yw - 0.5, z0], [yw + d0, z0], [yw + d0, zf], [yw + Dd, z_top], [yw - 0.5, z_top]]
+                       : [[yw - 0.5, z0], [yw + d0, z0], [yw + d0, zf], [yw + D, zf + D - d0], [yw + D, z_top], [yw - 0.5, z_top]]);
 }
-// Three of the gussets above (x=78.55, 92.93, 121.855) land on the DV I/O panel added later: its left screw boss, the
-// HDMI opening, and the RCA hole respectively. Per direction, these three don't reach the roof at all -- talking about
-// the TOP shell the way it sits on the print bed (roof down, so the parting line is the physically highest point):
-// each runs from the parting line down 30mm, i.e. a short stub near the rim that doesn't come anywhere near the panel
-// (comfortably below its lowest feature, the HDMI opening at z=61.85). It's still self-supporting printed roof-down --
-// this piece never touches the actual bed/roof, so instead of being widest there, it's WIDEST AT THE RIM (the LAST
-// thing printed) and comes to a point 30mm up (the FIRST z this feature exists at, printed before anything is under
-// it to grow from) -- same taper idea as the normal gussets, just anchored to the opposite end.
-gusset_stub_h = 30;
-function main_top_rear_gusset_is_stub(gx) = abs(gx - 78.55) < 0.1 || abs(gx - 92.93) < 0.1 || abs(gx - 121.855) < 0.1;
-module main_top_rear_gusset_stub(gx, w = gusset_w) {
-    y_wall = -rear_margin + wall;   // see main_top_rear_gusset() above
-    z_low  = parting_h + 1;
-    z_tip  = z_low + gusset_stub_h;
-    translate([gx - w/2, 0, 0]) rotate([90, 0, 90]) linear_extrude(height = w)
-        polygon([[y_wall, z_low], [y_wall + gusset_run, z_low], [y_wall, z_tip]]);
-}
-module main_top_rear_gussets() {
-    for (g = rear_gaps())
-        if (main_top_rear_gusset_is_stub(g[0])) main_top_rear_gusset_stub(g[0], g[1]);
-        else main_top_rear_gusset(g[0], g[1]);
+module main_rear_braces(plate = false) {
+    yw = -(rear_margin - wall);
+    zp = hinge_split_y + hinge_az - hinge_ay - hinge_r*sqrt(2) - 0.5;   // the knuckle chin's foot on the plate face
+    for (x = rear_rib_positions)
+        // modular: stop just under the module's frame; the shelf rests on them when the Pi module is fitted
+        if (video_under_frame(x))        rear_brace(x, x > rpi_shelf_x0 && x < rpi_shelf_x1 ? rpi_shelf_y1 - 0.5 - yw : rear_brace_run, video_frame_z0 - 0.2);
+        else if (rpi_under_shelf(x))     rear_brace(x, rpi_shelf_y1 - 0.5 - yw, rpi_shelf_z - rpi_shelf_t + 0.5);
+        else if (rear_brace_under_dvio(x)) rear_brace(x, rear_brace_run, parting_h + 1 + gusset_stub_h);
+        else if (!plate)                 rear_brace(x, rear_brace_run, rear_tower_h - wall + 0.4);
+        else if (rear_brace_on_knuckle(x)) rear_brace(x, rear_brace_knuckle_run, zp + rear_brace_knuckle_run + 0.3);
+        else                             rear_brace(x, rear_brace_run, hinge_az - hinge_r - hinge_clr - 1);
 }
 
-// Corner radius of a rear port opening: 2 normally. In the hinged one-piece build the ROUND connectors (the DIN jacks
-// JK1-4, the RCA video/audio J5A/B, and the RF jack) get stadium openings -- radius half the width, less a hair, so a
-// round face sitting on the board is followed all the way round (the openings start 1mm below the board surface, which
-// puts the lower semicircle's centre about where such a face's centre is). The square-bodied power switch is held to
-// 4 and the reset button to the general min side/2 - 1.5 (at most 6). SW3 stays square either way.
+// Rear port openings. In every build (both boards, hinged or not) the ROUND connectors (the DIN jacks JK1-4, the RCA
+// video/audio J5A/B, and the RF jack) get arches: a full half circle across the top, square at the bottom (rim_notch_y's
+// arch). Switches: corner radius 2 normally; in the hinged one-piece build the square-bodied power switch is held to 4
+// and the reset button to min side/2 - 1.5 (at most 6). SW3 stays square either way.
 function rear_notch_round(kind) = kind == "din6" || kind == "din4" || kind == "din5" || kind == "rgb_din8" || kind == "rca";
 function rear_notch_r(w, h, kind) = !onepiece_hinged ? 2
-    : rear_notch_round(kind) ? min(w, h)/2 - 0.3
     : kind == "power_switch" ? 4 : min(6, min(w, h)/2 - 1.5);
 module main_connector_cutouts_top() {
     notch_depth = case_margin*3;
     for (c = board_connectors) {
         refdes = c[0]; x_real = c[1]; y = c[2]; kind = c[5];
-        x = (refdes == "CN3") ? cn3_cutout_x : (refdes == "SW3") ? sw3_cutout_x : x_real;
-        if (kind == "din6" || kind == "din4" || kind == "din5" || kind == "rgb_din8")
-            rim_notch_y(x, -rear_margin, 15.9, 20, notch_depth, rear_notch_r(15.9, 20, kind));
+        x = rear_cut_x(c);
+        // compact: no CN3 (RGB) opening -- the video comes out through the RGBtoHDMI / DV I/O instead (user, 2026-11-28).
+        // Its entry stays in rear_cutouts_sorted, so the rib/brace positions derived from the gaps don't move.
+        if (kind == "rgb_din8" && compact) { }
+        else if (kind == "din6" || kind == "din4" || kind == "din5" || kind == "rgb_din8")
+            rim_notch_y(x, -rear_margin, 15.9, 20, notch_depth, arch = true);
         else if (kind == "rca")
-            rim_notch_y(x, -rear_margin, 10.5, 16, notch_depth, rear_notch_r(10.5, 16, kind));
+            rim_notch_y(x, -rear_margin, 10.5, 16, notch_depth, arch = true);
+        else if (kind == "power_switch" && is_ziggy)
+            ziggy_switch_cut(x, ziggy_sw1_open, notch_depth);
         else if (kind == "power_switch")
             rim_notch_y(x, -rear_margin, 14, 14, notch_depth, rear_notch_r(14, 14, kind));
-        else if (kind == "slide_switch")
-            rim_notch_y(x, -rear_margin, 10, 11, notch_depth); // SW3 -- stays sharp, per direction
+        else if (kind == "slide_switch") {
+            if (ch_switch_cutout) rim_notch_y(x, -rear_margin, 10, 11, notch_depth); // SW3 -- stays sharp, per direction
+            else if (is_ziggy) ziggy_ch_pocket(x);
+        }
+        else if (kind == "reset_button" && is_ziggy)
+            ziggy_switch_cut(x, ziggy_reset_open, notch_depth);
         else if (kind == "reset_button")
             rim_notch_y(x, -rear_margin, 10.5, 12, notch_depth, rear_notch_r(10.5, 12, kind)); // SW2: 8x8 body + clearance; 10.5 wide because the
                 // 2mm corner rounding eats ~1.2mm per side at the top corners of a square body
         else if (kind == "cart_slot")
             main_cart_slot_cut();
-        // "cart_slot" exits the RIGHT-SIDE panel (min X, post board_pt mirror, still case_margin), all others exit the REAR panel (min Y, now rear_margin)
+        // "cart_slot" exits the RIGHT-SIDE panel (min X, post board mirror, still case_margin), all others exit the REAR panel (min Y, now rear_margin)
     }
-    rim_notch_y(rf_x, -rear_margin, 10.5, 16, notch_depth, rear_notch_r(10.5, 16, "rca"));   // RF connector (see above)
+    if (rf_notch) rim_notch_y(rf_x, -rear_margin, 10.5, 16, notch_depth, arch = true);   // RF connector (see above)
     //rim_notch_y(usbc_power_x, -rear_margin, 10, 5, notch_depth, notch_r);
 }
 
@@ -1507,27 +1859,82 @@ module main_faceplate_stops() {
 // end clear of board B's boss at x~84 (it reaches the wall below the board). Not with keyboard_attached: the bridge plate
 // passes through the full-width window there.
 main_fp_narrow    = main_hinged && !keyboard_attached;
+// Hinged, detachable keyboard: in the two-piece base the faceplate is printed as part of the front wall (main_fp_merged) --
+// no window, channels, plate or foot screws; the one-piece base keeps its window open into the keyboard's bay, as before.
+// On the Ziggy the DE-9 moves to the base's right side wall (main_side_de9). Not on the CoCo 3: at the Ziggy's y 143 its
+// body hits the standoff under the board's front-left mounting hole H2 (x 1.4..8.9, y 147.5..155), that standoff's brace
+// to this wall (y 148.8..153.8) and the support beam; moved back clear of them (y ~130) it runs into the front of the
+// solid cart platform (ends y 121.1). Checked 2026-11-14 with an 18 x 34 x 15 body envelope. So the CoCo 3's merged front
+// wall kept the plate's DE-9 pocket -- until the user (2026-11-14) chose board B's own right-angle DE-9 (J2, as board A's
+// kbA_de9) instead: a 33 x 14.2 plug opening through the merged front wall at x 151.4 (right of the button), and no
+// panel-mount pocket or J6 ribbon. Its top (z 20.9) is below the parting line, so the lid's skirt runs straight across.
+main_side_de9   = main_hinged && !keyboard_attached && is_ziggy;
+main_fp_merged  = main_hinged && !keyboard_attached && !one_piece_bottom;
+kbB_de9         = true;   // board B (main case) has J2 fitted -- CoCo 3 two-piece hinged base only for now
+main_kbB_de9    = kbB_de9 && main_fp_merged && !main_side_de9;
+// Above the faceplate's X span the hinged base used to rise to the skirt line with the lid cut away over it (for the plate,
+// later the CoCo 3's front DE-9 pocket). With the plate merged and the DE-9 in the side wall (Ziggy), the base edge and the
+// lid's skirt run straight across like everywhere else.
+main_fp_lid_gap = main_hinged && !(main_fp_merged && (main_side_de9 || main_kbB_de9));
 main_fp_win_x0    = main_fp_narrow ? 84  : board_w/2 - fp_len/2;   // right channel then stays left of the split at x=140
 main_fp_win_x1    = main_fp_narrow ? 136 : board_w/2 + fp_len/2;
 main_fp_screw_xs  = main_fp_narrow ? [94, 120] : [110, 195];
 main_fp_foot_x0   = main_fp_narrow ? 89  : 92;
 main_fp_foot_x1   = main_fp_narrow ? 133.4 : 206;   // narrow: stops short of the right channel's back wall
-main_fp_foot_len  = 10;   // how far the foot reaches into the case, away from the wall -- short enough to stay clear of
+main_fp_foot_len  = main_hinged ? 12 : 10;   // how far the foot reaches into the case, away from the wall -- short enough to stay clear of
                           // the x=164.2 boss's own reach (to within 3mm of the wall) even though the foot crosses its X
 main_fp_foot_t    = 2.5;  // foot thickness -- stops just clear of board B's underside (its PCB bottom sits at z=6)
 main_fp_foot_pilot_depth = 1.8;   // blind hole into the floor itself (2.4mm thick) -- leaves 0.6mm below, uncut
+// Hinged plate only, from the test fit: the USB opening only has to pass the cable's overmould (the jack mouth sits ~3.6mm
+// behind the plate's outer face). The button hole offsets are left in for tuning: +X is left seen from outside the case; test fits ended at 0.
+main_fp_usb_w  = main_hinged ? 15 : kb_usb_w;
+main_fp_usb_h  = main_hinged ? 9  : kb_usb_h;
+main_fp_btn_dx = 0;
+main_fp_btn_dz = 0;
 function main_fp_foot_y1() = main_front_y - fp_out_gap - fp_t;      // foot's outer edge, flush with the leg's inner face
 function main_fp_foot_y0() = main_fp_foot_y1() - main_fp_foot_len;  // foot's inner edge
+// hinged: back from the foot's middle, so a driver coming straight down clears the DE-9 pocket's box
+function main_fp_screw_y() = main_hinged ? main_fp_foot_y0() + 3.5 : (main_fp_foot_y0() + main_fp_foot_y1()) / 2;
 module main_faceplate_floor_pilots() {   // blind pilot holes in the EXISTING floor -- no separate boss needed
-    y = (main_fp_foot_y0() + main_fp_foot_y1()) / 2;
+    y = main_fp_screw_y();
     for (x = main_fp_screw_xs)
         translate([x, y, new_floor_t - main_fp_foot_pilot_depth])
             cylinder(d = m3_pilot_d, h = main_fp_foot_pilot_depth + 0.01);
 }
 module main_faceplate_foot_clearance() {   // through the foot itself, in the printed plate
-    y = (main_fp_foot_y0() + main_fp_foot_y1()) / 2;
+    y = main_fp_screw_y();
     for (x = main_fp_screw_xs)
         translate([x, y, new_floor_t - 1]) cylinder(d = 3.4, h = main_fp_foot_t + 2);
+}
+// Hinged plate only: a panel-mount DE-9 (the PC serial-port kind, held by its two screw locks) above the other openings, in a
+// pocket deep enough to keep the screw locks inside the plate's outer face. Same D and hole pitch as the keyboard's. The pocket's
+// box hangs off the plate's inner face and sits just above the LEDs; its right wall stops short of the button's cap.
+main_fp_de9_x       = 108.5;  // the pocket then ends left of the button cap (the centre of the other openings' span is 112.7)
+main_fp_de9_pocket_w = 33;    // screw locks reach +-15; a 26 wide dongle fits between the walls
+main_fp_de9_pocket_h = 14.2;  // 13 tall dongle + 0.6 each side
+main_fp_de9_pocket_d = 6;     // screw locks are ~5 tall
+main_fp_de9_panel_t = 2;
+main_fp_de9_d_grow  = 2.5;    // added to each side of the D, from the test fit; leaves ~0.4 between the D and each screw hole
+main_fp_de9_wall    = 1.1;
+main_fp_de9_floor_t = 0.8;    // thinner than the walls: the LEDs' tops are at z 15.9 under it, and the plate's top limits the height
+main_fp_de9_z0      = 16.9;   // pocket floor
+function main_fp_de9_z() = main_fp_de9_z0 + main_fp_de9_pocket_h/2;
+function main_fp_de9_y1() = main_front_y - fp_out_gap - main_fp_de9_pocket_d;   // panel's outer face
+module main_faceplate_de9_box() {
+    y0 = main_fp_de9_y1() - main_fp_de9_panel_t;
+    translate([main_fp_de9_x - main_fp_de9_pocket_w/2 - main_fp_de9_wall, y0, main_fp_de9_z0 - main_fp_de9_floor_t])
+        cube([main_fp_de9_pocket_w + 2*main_fp_de9_wall, main_front_y - fp_out_gap - fp_t + 0.01 - y0, main_fp_de9_pocket_h + main_fp_de9_floor_t + main_fp_de9_wall]);
+}
+module main_faceplate_de9_cut() {
+    y1 = main_fp_de9_y1();
+    z = main_fp_de9_z();
+    translate([main_fp_de9_x - main_fp_de9_pocket_w/2, y1, main_fp_de9_z0])
+        cube([main_fp_de9_pocket_w, main_fp_de9_pocket_d + 1, main_fp_de9_pocket_h]);
+    translate([main_fp_de9_x, y1 + 0.5, z]) rotate([90, 0, 0])
+        linear_extrude(height = main_fp_de9_panel_t + 1) de9_d2d(de9_d_w + 2*main_fp_de9_d_grow, de9_d_h, de9_d_angle);
+    for (s = [-1, 1])
+        translate([main_fp_de9_x + s*de9_pitch/2, y1 - main_fp_de9_panel_t - 0.5, z]) rotate([-90, 0, 0])
+            cylinder(d = de9_hole_d, h = main_fp_de9_panel_t + 1);
 }
 // The main plate itself: same vertical face/features as the keyboard's (reuses kb_boardA_access(), translated into the
 // main frame the same way board B's mount/access cuts already are), taller, plus the new foot.
@@ -1544,13 +1951,104 @@ module main_faceplate(placed = false) {
                 cube([main_fp_win_x1 - main_fp_win_x0 - 2*fp_clr, fp_t, main_fp_z1 - fp_clr - (fp_z0 + fp_clr)]);
             translate([main_fp_foot_x0, main_fp_foot_y0(), new_floor_t])
                 cube([main_fp_foot_x1 - main_fp_foot_x0, main_fp_foot_len, main_fp_foot_t]);
-            if (main_hinged) { main_faceplate_hinged_ext(); main_faceplate_tabs(); }   // up through the band gap; side tabs
+            if (main_hinged) { main_faceplate_hinged_ext(); main_faceplate_tabs(); main_faceplate_de9_box(); }   // up through the band gap; side tabs; DE-9 pocket
         }
-        translate(shift) kb_boardA_access();
+        translate(shift) kb_boardA_access(main_fp_usb_w, main_fp_usb_h, main_fp_btn_dx, main_fp_btn_dz);
+        if (main_hinged) main_faceplate_de9_cut();
         main_faceplate_foot_clearance();
         // a through-hole component's pin tails poke down to z=3.6 here (found by checking the foot against the real
         // stuffed board) -- a small notch, not worth tracking down which part it is
         translate([124, 158, 2.4]) cube([11, 5, 2.6]);
+        if (main_hinged) {   // same again where the stuffed board's pin tails actually land under the longer foot
+            translate([125, 175, 2.4]) cube([9, 4.2, 2.6]);
+            translate([113.5, 171, 4.4]) cube([8, 1.5, 1]);
+            // the side tabs' back faces, where the board's edge (y 181.96, z 6..7.51) passes them
+            translate([main_fp_win_x0 - fp_tab_out - 1, fp_tab_y0() - 1, 5.5]) cube([main_fp_win_x1 - main_fp_win_x0 + 2*fp_tab_out + 2, 182.16 - fp_tab_y0() + 1, 2.5]);
+        }
+    }
+}
+// Merged faceplate (main_fp_merged): the plate's USB / LED / button openings cut straight through the front wall, and the
+// wall carried on up to the skirt line where the plate used to fill the gap over its window (the lid stays cut there).
+module main_fp_merged_openings() {
+    y0 = main_front_y - fp_out_gap - fp_t;
+    translate([board_w/2 - kb_w/2, y0 - kb_plate_y0, 0]) {
+        kb_boardA_access(main_fp_usb_w, main_fp_usb_h, main_fp_btn_dx, main_fp_btn_dz);
+        if (main_kbB_de9) kb_boardA_de9_open();   // board B sits on the same 6mm bosses at the same X, so board A's opening lines up
+    }
+}
+module main_fp_merged_fill() {
+    difference() {
+        translate([main_fp_win_x0, main_front_y - wall, parting_h - 0.01])
+            cube([main_fp_win_x1 - main_fp_win_x0, wall, front_deck_h - parting_h + 0.01]);
+        main_fp_merged_openings();
+    }
+}
+// The DE-9 pocket built into a base wall: the same pocket, panel, D and screw holes as the plate's (so de9_plug fits either).
+// Local frame: x along the wall, +y out of the wall's outer face (y=0), z as the case. zb = where the box behind it starts.
+module main_de9_box_local(z0, zb) {
+    w = main_fp_de9_pocket_w + 2*main_fp_de9_wall;
+    y0 = -main_fp_de9_pocket_d - main_fp_de9_panel_t;
+    translate([-w/2, y0, zb]) cube([w, -y0 - 0.5, z0 + main_fp_de9_pocket_h + main_fp_de9_wall - zb]);
+}
+module main_de9_cut_local(z0) {
+    d = main_fp_de9_pocket_d;  pt = main_fp_de9_panel_t;
+    z = z0 + main_fp_de9_pocket_h/2;
+    translate([-main_fp_de9_pocket_w/2, -d, z0]) cube([main_fp_de9_pocket_w, d + 1, main_fp_de9_pocket_h]);
+    translate([0, -d + 0.5, z]) rotate([90, 0, 0])
+        linear_extrude(height = pt + 1) de9_d2d(de9_d_w + 2*main_fp_de9_d_grow, de9_d_h, de9_d_angle);
+    for (s = [-1, 1])
+        translate([s*de9_pitch/2, -d - pt - 0.5, z]) rotate([-90, 0, 0]) cylinder(d = de9_hole_d, h = pt + 1);
+}
+// Ziggy: in the right side wall, just ahead of the cartridge slot (which is in the lid's wall, above it), as far forward
+// as the connector's body (taken as 18 deep, 34 x 15) clears the board's front-right standoff brace (from y 161.7). Its box
+// is filled down into the floor, so it prints without support.
+main_side_de9_y  = 143;   // pocket centre
+main_side_de9_z0 = 5;     // pocket floor: where the wall's bottom edge rounding ends
+module main_side_de9_frame() { translate([-case_margin, main_side_de9_y, 0]) rotate([0, 0, 90]) children(); }
+module main_side_de9_box() { main_side_de9_frame() main_de9_box_local(main_side_de9_z0, 1); }
+module main_side_de9_cut() { main_side_de9_frame() main_de9_cut_local(main_side_de9_z0); }
+// CoCo 3: where the plate had it, in the merged front wall; its box (above the LEDs) needs support under it in the print.
+module main_front_de9_frame() { translate([main_fp_de9_x, main_front_y, 0]) children(); }
+module main_front_de9_box() { main_front_de9_frame() main_de9_box_local(main_fp_de9_z0, main_fp_de9_z0 - main_fp_de9_floor_t); }
+module main_front_de9_cut() { main_front_de9_frame() main_de9_cut_local(main_fp_de9_z0); }
+// Dust plug for the hinged plate's DE-9 pocket, its face flush with the plate. Held only by friction: a spring arm each side,
+// running up the pocket's depth behind the face's ends where it can't be seen, with a small bump on its tip against the
+// pocket wall. To take it out, hook a fingernail behind the slot in its lower edge. Prints as it stands here, lower edge
+// down, so its face gets the same vertical layer lines as the case front; nothing overhangs but the short bridge over the slot.
+de9_plug_clr    = 0.2;    // per side, in the pocket
+de9_plug_face_t = 1.6;
+de9_plug_skin   = 0.8;    // the face, where it is thinned over the screw locks (leaves them 5.2 from the panel)
+de9_plug_post_w = 6.4;    // width of that thinning
+de9_plug_rim_h  = 1.2;    // feet along the lower edge, the full pocket depth: they stop the plug flush
+de9_plug_arm_t  = 0.95;   // spring arm thickness: stays outside the screw locks (their corners reach +-15.25)
+de9_plug_arm_gap = 0.5;   // arm to the back of the face
+de9_plug_bump   = 0.35;   // how far the bump reaches past the pocket wall, unflexed: more = holds tighter
+de9_plug_slot_w = 10;
+de9_plug_slot_h = 2.4;
+module main_fp_de9_plug(placed = false) {
+    w = main_fp_de9_pocket_w - 2*de9_plug_clr;
+    h = main_fp_de9_pocket_h - 2*de9_plug_clr;
+    d = main_fp_de9_pocket_d;
+    y_arm = -de9_plug_face_t - de9_plug_arm_gap;   // arm's front edge
+    x_peak = main_fp_de9_pocket_w/2 + de9_plug_bump;
+    // local frame: Y=0 is the face, the plug runs toward -Y, as it does in the case
+    translate(placed ? [main_fp_de9_x, main_front_y - fp_out_gap, main_fp_de9_z0 + de9_plug_clr] : [0, 0, 0])
+    difference() {
+        union() {
+            translate([-w/2, -de9_plug_face_t, 0]) cube([w, de9_plug_face_t, h]);
+            for (m = [0, 1]) mirror([m, 0, 0]) {
+                translate([de9_plug_slot_w/2, -d, 0]) cube([w/2 - de9_plug_slot_w/2, d, de9_plug_rim_h]);
+                translate([w/2 - de9_plug_arm_t, -d, 0]) cube([de9_plug_arm_t, d + y_arm, h]);
+                hull() {
+                    translate([w/2 - 0.01, -d, h - 5]) cube([0.01, d + y_arm, 3.5]);
+                    translate([x_peak - 0.01, -d + 1, h - 4.4]) cube([0.01, d + y_arm - 2, 2.3]);
+                }
+            }
+        }
+        translate([-de9_plug_slot_w/2, -de9_plug_face_t - 1, -1]) cube([de9_plug_slot_w, de9_plug_face_t + 2, de9_plug_slot_h + 1]);
+        for (s = [-1, 1])
+            translate([s*de9_pitch/2 - de9_plug_post_w/2, -de9_plug_face_t - 0.01, de9_plug_rim_h])
+                cube([de9_plug_post_w, de9_plug_face_t - de9_plug_skin + 0.01, h]);
     }
 }
 // (superseded by main_faceplate_window() -- kept for reference, no longer called)
@@ -1621,12 +2119,7 @@ module main_pizero_hdmi_mount() {
 // the cut simply opens all the way through on its own -- no separate wall,
 // no separate taper piece, no overhang.
 floppy_notch_corner_r = 8; // rounded-rect corner radius for the notch itself
-floppy_notch_y0_raw = main_break1_y
-    + (bay_face_z0 + floppy_face_h - rear_tower_h) * (main_break2_y - main_break1_y)
-      / (front_deck_h - rear_tower_h);
-floppy_notch_y0 = min(max(floppy_notch_y0_raw, main_break1_y), main_break2_y); // clamped to
-                                                                                  // the ramp's own
-                                                                                  // valid Y range
+floppy_notch_y0 = main_bay_plane_y;   // where the slope passes the bay's top edge (clamped to the slope's own Y range)
 floppy_rail_t  = 3;     // bracket rail fin thickness (X)
 floppy_rail_y0 = max(-rear_margin + 3, floppy_notch_y0 - floppy_d); // as far back as
                           // available before the rear wall, capped by the real drive depth
@@ -2057,7 +2550,8 @@ module main_standoffs_braces() {
 // (see main_cable_raceway_floor_cut), so neither one goes disconnected/
 // floating -- confirmed via the STL connectivity check.
 cn1_raceway_brace_w  = 3;
-cn1_raceway_brace_h  = 12;
+// Up to the board's underside, flush with the standoffs, so the board sits on them (was a flat 12 -- user: "too low").
+cn1_raceway_brace_h  = standoff_height;
 cn1_raceway_brace_x1 = 44; // past the raceway's far leg (raceway_x+~4) with clearance --
                              // raceway_x moved further out (see its own comment), so this
                              // moved out to match
@@ -2073,7 +2567,7 @@ module main_cn1_raceway_braces() {
             difference() {
                 translate([s[0] - 1, s[1] - cn1_raceway_brace_w/2, 0])
                     cube([cn1_raceway_brace_x1 - (s[0] - 1), cn1_raceway_brace_w, cn1_raceway_brace_h]);
-                translate([raceway_x - raceway_w/2 - 0.5, s[1] - cn1_raceway_brace_w/2 - 1, -1])
+                if (cable_raceway) translate([raceway_x - raceway_w/2 - 0.5, s[1] - cn1_raceway_brace_w/2 - 1, -1])
                     cube([raceway_w + 1, cn1_raceway_brace_w + 2, cn1_raceway_brace_h + 2]);
             }
 }
@@ -2090,7 +2584,8 @@ module main_cn1_raceway_braces() {
 // turns out to interfere with something on the real board's underside.
 beam_w = 3;
 beam_margin = 10;
-beam_front_offset = 7; // distance in from the PCB's front edge (board_d)
+beam_front_offset = is_ziggy ? 3.3 : 7; // distance in from the PCB's front edge (board_d). The Ziggy has leads poking
+                                         // through all along 7mm in; 3.3 is the only line clear right across (mesh-checked)
 function beam_y() = board_d - beam_front_offset;
 // Base fillet along BOTH sides of the beam's full length, per direction:
 // the first prototype print showed the beam had flexed/raised a little
@@ -2223,9 +2718,10 @@ vent_slot_len = 40;
 vent_cols = 6;
 module main_floor_vent_bank(cx, cy) {
     bank_w = vent_cols*vent_slot_w + (vent_cols-1)*vent_slot_gap;
-    for (i = [0:vent_cols-1])
-        translate([cx - bank_w/2 + i*(vent_slot_w+vent_slot_gap), cy - vent_slot_len/2, -1])
-            cube([vent_slot_w, vent_slot_len, new_floor_t+2]);
+    for (i = [0:vent_cols-1]) let (x0 = cx - bank_w/2 + i*(vent_slot_w+vent_slot_gap))
+        if (!ziggy_bulkhead_blocks(x0, x0 + vent_slot_w))
+            translate([x0, cy - vent_slot_len/2, -1])
+                cube([vent_slot_w, vent_slot_len, new_floor_t+2]);
 }
 module main_floor_vents() {
     // 6 banks now (was 4) for more ventilation; kept away from X=140 (a
@@ -2249,7 +2745,11 @@ module main_floor_vents() {
 rear_rib_w = 2.4;
 rear_rib_depth = 10;   // was 5 -- per direction, "the main part of those should be another 5mm long from the back" 
 function rear_rib_x(refdes) = [for (c = board_connectors) if (c[0]==refdes) c[1]][0];
-rear_rib_positions_base = [
+// The Ziggy's are picked from its mesh, in the gaps between the solder tails along its rear edge (and clear of the
+// modulator's unmodelled mounting tab, case X ~181-189): reset/JK4, JK4/JK3, JK1/JK2, behind the modulator, and one near
+// the board's left end, which has no mounting hole at the rear.
+ziggy_rear_rib_positions = [51.9, 75.8, 119.9, 172, 228];
+rear_rib_positions_base = is_ziggy ? ziggy_rear_rib_positions : [
     (rear_rib_x("SW1") + rear_rib_x("JK1")) / 2 + 2, // +2: per direction, "the rib to the
         // left of JK1 needs to be 2mm further to the left" (+X = left, per this file's
         // own convention) -- the only rib between SW1 and JK1, i.e. the one immediately
@@ -2258,11 +2758,11 @@ rear_rib_positions_base = [
     (rear_rib_x("JK4") + rear_rib_x("J5A")) / 2, // "other side of JK4" from JK3
     (rear_rib_x("J5A") + rear_rib_x("J5B")) / 2, // between video and sound
 ];
-// Hinged one-piece: the leftmost rib (SW1/JK1) moves to the middle of the gap between those two ports' openings, so
-// its fin up the back plate (main_plate_rib_fins) sits clear of both.
+// The leftmost CoCo 3 rib (SW1/JK1) moves to the middle of the gap between those two ports' openings, so its brace up
+// the rear wall (main_rear_braces) sits clear of both (was hinged one-piece only).
 function rear_gap_mid_near(x) = let (gs = rear_gaps(), d = [for (g = gs) abs(g[0] - x)], m = min(d))
     [for (i = [0 : len(gs) - 1]) if (d[i] == m) gs[i][0]][0];
-rear_rib_positions = onepiece_hinged
+rear_rib_positions = !is_ziggy
     ? concat([rear_gap_mid_near(rear_rib_positions_base[0])], [for (i = [1 : len(rear_rib_positions_base) - 1]) rear_rib_positions_base[i]])
     : rear_rib_positions_base;
 rib_wall_bump_h = 1.6; // per direction: "where it intersects the wall... 1.6mm higher,
@@ -2274,12 +2774,30 @@ rib_wall_bump_run = 2;   // was 1 -- per direction, "[the top part] needs to be 
 module main_rear_support_ribs() {
     inner_wall_y = -(rear_margin - wall);
     for (x = rear_rib_positions) {
-        translate([x - rear_rib_w/2, inner_wall_y, 0])
-            cube([rear_rib_w, rear_rib_depth, standoff_height]);
+        if (!cdvio_rib_off(x))   // compact DV I/O: the board behind the panel needs the space -- only the step stays
+            translate([x - rear_rib_w/2, inner_wall_y, 0])
+                cube([rear_rib_w, rear_rib_depth, standoff_height]);
         translate([x - rear_rib_w/2, inner_wall_y, standoff_height])
             cube([rear_rib_w, rib_wall_bump_run, rib_wall_bump_h]);
     }
 }
+// Ziggy only: a bulkhead under the board's left edge (X 230.24) -- nothing held that edge between its rear rib and its
+// front-left standoff (the CoCo 3's left end has its tab standoffs). The X 228 rib carried forward the whole depth to
+// that standoff, top flush with standoff_height, base fillets like the main beam's. Its line (X 226.8..229.2) is clear
+// of every solder tail along that edge (checked against coco2.stl); the floor vent slots under it are left out.
+ziggy_bulkhead_x = 228;
+function ziggy_bulkhead_y1() = max([for (s = board_standoffs) if (s[0] > ziggy_bulkhead_x - 10) s[1]]);
+module main_ziggy_bulkhead() {
+    y0 = -(rear_margin - wall);  L = ziggy_bulkhead_y1() - y0;  w = rear_rib_w;
+    translate([ziggy_bulkhead_x - w/2, y0, 0]) cube([w, L, standoff_height]);
+    for (side = [-1, 1])
+        hull() {
+            translate([ziggy_bulkhead_x + side*w/2 - 0.005, y0, 0]) cube([0.01, L, beam_fillet]);
+            translate([ziggy_bulkhead_x + side*(w/2 + beam_fillet) - 0.005, y0, 0]) cube([0.01, L, 0.01]);
+        }
+}
+function ziggy_bulkhead_blocks(x0, x1) = is_ziggy
+    && x1 > ziggy_bulkhead_x - rear_rib_w/2 - beam_fillet - 0.5 && x0 < ziggy_bulkhead_x + rear_rib_w/2 + beam_fillet + 0.5;
 
 // CN2's real position, confirmed from coco3.step (kept as a reference
 // anchor -- CN4, below, is positioned relative to it): found the
@@ -2290,7 +2808,7 @@ module main_rear_support_ribs() {
 // already-known real position (176.10, -1.74) -- confirming this
 // extraction method against a known value before trusting it for CN2.
 cn2_xy_raw = [100.43, -106.416];
-function cn2_xy() = [board_pt(cn2_xy_raw[0], cn2_xy_raw[1])[0], board_pt(cn2_xy_raw[0], cn2_xy_raw[1])[1]];
+function cn2_xy() = [coco3_pt(cn2_xy_raw[0], cn2_xy_raw[1])[0], coco3_pt(cn2_xy_raw[0], cn2_xy_raw[1])[1]];
 
 // One more rib: near CN4 (a memory connector -- NOT the keyboard header,
 // that's CN2; NOT JK4 either -- both were wrong guesses on the way here).
@@ -2316,7 +2834,12 @@ cn4_xy_raw = [cn2_xy_raw[0], cn2_xy_raw[1] + 15]; // 15mm "behind" CN2 = further
                                                     // from the front = raw Y
                                                     // increases (less negative)
                                                     // since transformed Y = -raw Y
-function cn4_xy() = [board_pt(cn4_xy_raw[0], cn4_xy_raw[1])[0], board_pt(cn4_xy_raw[0], cn4_xy_raw[1])[1]];
+// The Ziggy's version of this rib backs its two memory-adapter sockets (its own CN3/CN4, 1x12 along X at raw Y 122.0 =
+// case Y 86.0, raw X 199.5..227.5 and 234.5..262.5), centred on the gap between them. Behind them (where the CoCo 3's
+// goes) it would land on solder tails; the clear strip is IN FRONT of their pin rows (case Y 87.3..97.7, from the mesh),
+// so the anchor sits there and the rib, cn4_rib_y_offset behind it, lands at Y 92.5 (90.0 after ziggy_setback).
+function cn4_xy() = is_ziggy ? ziggy_pt(231.0, 133.48)
+    : [coco3_pt(cn4_xy_raw[0], cn4_xy_raw[1])[0], coco3_pt(cn4_xy_raw[0], cn4_xy_raw[1])[1]];
 cn4_rib_y_offset = -5;
 cn4_rib_brace_w = 5;
 cn4_rib_brace_run = 8;
@@ -2347,7 +2870,7 @@ module main_cn4_rib() {
             cube([left_wall_x - right_wall_x, rear_rib_w, cn4_rib_low_h]);
 //        translate([main_kbpcb_origin[0] - 1, rib_y - rear_rib_w/2 - 1, -1])
 //            cube([kbpcb_w + 2, rear_rib_w + 2, cn4_rib_low_h + 2]);
-        translate([raceway_x - raceway_w/2 - 0.5, rib_y - rear_rib_w/2 - 1, -1])
+        if (cable_raceway) translate([raceway_x - raceway_w/2 - 0.5, rib_y - rear_rib_w/2 - 1, -1])
             cube([raceway_w + 1, rear_rib_w + 2, cn4_rib_low_h + 2]);
     }
     // 1.6mm bump for the last 1mm where this low, wall-to-wall segment
@@ -2385,13 +2908,13 @@ module main_cn4_rib() {
 // slack left between that edge and the wall.
 kbpcb_front_clearance = fp_out_gap + fp_t + kbpcb_edge_poke + 0.7 + 0.2 - wall;   // = 1.63: puts the PCB edge the same 1.23mm from the plate
                            // as board A is in the keyboard (plate inner face is 0.4 inside the wall's inner face)
-// board_d + case_margin here is the same value as main_front_y, computed
+// case_board_d + case_margin here is the same value as main_front_y, computed
 // locally (not by referencing main_front_y itself) because main_front_y is
 // a top-level variable defined much later in file order -- referencing it
 // here would silently evaluate to undef (same class of ordering pitfall as
 // the raceway comment above about parting_h/pcb_edge_lip_height).
 main_kbpcb_origin = [board_w/2 - kbpcb_hdr_cx,
-                      (board_d + case_margin) - wall - kbpcb_front_clearance - kbpcb_d];
+                      (case_board_d + case_margin) - wall - kbpcb_front_clearance - kbpcb_d];
 kbpcb_screw_boss_d = 7;
 kbpcb_screw_pilot_d = m3_pilot_d; // self-tap/heat-set pilot for the board's 3.2mm holes
 // kbpcb_screw_boss_h (6) is defined up with the keyboard shell parameters: board A's height, and through it the
@@ -2441,10 +2964,10 @@ kbpcb_led_access_d = 4.4;    // LED body ~3.4 + clearance
 kbpcb_button_access_d = 6;   // SW1 (keyboard PCB button): a small round hole over the middle of its 7.4 x 6.9 cap
 kbpcb_pcb_top_z = kbpcb_screw_boss_h + kbpcb_thickness; // top surface of the mounted PCB
 module main_kbpcb_led_button_access() {
-    // board_d + case_margin here is the same value as main_front_y, computed
+    // case_board_d + case_margin here is the same value as main_front_y, computed
     // locally rather than referencing main_front_y itself -- see the same
     // ordering note on main_kbpcb_origin above.
-    front_wall_outer_y = board_d + case_margin;
+    front_wall_outer_y = case_board_d + case_margin;
     for (p = [kbpcb_led1_pos, kbpcb_led2_pos]) {
         x = main_kbpcb_origin[0] + p[0];
         y0 = main_kbpcb_origin[1] + p[1] - 2; // start a couple mm behind the pad, safely inside the cavity
@@ -2562,7 +3085,7 @@ module main_cable_raceway_floor_cut() {
         cube([raceway_w, raceway_len + 1, new_floor_t + 1]);
 }
 
-function cn1_xy() = [board_pt(236.69, -61.13)[0], board_pt(236.69, -61.13)[1]];
+function cn1_xy() = [for (c = board_connectors) if (c[0] == "CN1") [c[1], c[2]]][0];
 
 // Molded pedestal under the cartridge-connector (CN1) area of the PCB, top
 // flush with standoff_height so it braces the board directly, the same way
@@ -2583,6 +3106,14 @@ function cn1_xy() = [board_pt(236.69, -61.13)[0], board_pt(236.69, -61.13)[1]];
 // of the front guide, 11.13 short of the back guide). 120 gets under both
 // with a little margin, while stopping short of the actual rear corner
 // (Y=0) rather than running flush into it.
+// The cart slot itself is cut in the top shell, so the bottom's side wall under it used to stand 1.6 above the platform
+// (wall top at parting_h, platform at standoff_height) -- a lip that stopped a cartridge seating flush. Cut down to the
+// platform's top across the slot's outer width.
+module main_cart_slot_sill_cut() {
+    xy = cn1_xy();
+    translate([-case_margin - 1, xy[1] - cart_slot_surface_w/2, standoff_height])
+        cube([wall + 1.01, cart_slot_surface_w, parting_h - standoff_height + 1]);
+}
 cart_support_span_y = 120;
 module main_cart_slot_support() {
     xy = cn1_xy();
@@ -2647,7 +3178,11 @@ module main_cart_guide_walls() {
 // cn3_bump: the whole CN3 access feature -- the floor opening, collar, shelf, hopper and raised pedestal (the "RGB bump").
 // Off: plain floor there; the corner screw boss (cn3_new_standoff_xy) stays, as a full-height post braced to the side
 // wall (X, running on into the support beam's end) and to the front wall (Y). Off by default in the one-piece build.
-cn3_bump = !one_piece_bottom && !main_hinged;   // off for hinged builds too (2026-09-30: faster print)
+cn3_bump = !one_piece_bottom && !main_hinged && !is_ziggy;   // off for hinged builds too (2026-09-30: faster print);
+                                                              // the Ziggy has no RGB port at all
+// The CN3 cable raceway only comes with the RGB recess (it carried that cable); without it the floor ribs and the CN1
+// standoff braces it crossed run through solid.
+cable_raceway = cn3_bump;
 cn3_brace_w    = 3;
 cn3_brace_drop = 3;     // braces stop this far below the board's underside (clear of solder tails near the board edge)
 cn3_open       = 42;
@@ -2668,7 +3203,7 @@ cn3_collar_t   = wall;
 // cn3_wall_min below.
 cn3_step_extra = 0.4;
 cn3_step_h     = 6;
-function cn3_xy() = [board_pt(230.31, -140.51)[0], board_pt(230.31, -140.51)[1]];
+function cn3_xy() = [coco3_pt(230.31, -140.51)[0], coco3_pt(230.31, -140.51)[1]];
 
 // Cable raceway: an OPEN channel (half-pipe style -- no ceiling, so it
 // prints with zero support, per explicit direction to avoid anything that
@@ -2919,15 +3454,15 @@ module main_feet_bosses() {
 }
 
 // outer face of the FRONT (keyboard-facing) wall. NOTE: this is NOT
-// main_depth + case_margin -- main_depth = board_d + case_margin + rear_margin
+// main_depth + case_margin -- main_depth = case_board_d + case_margin + rear_margin
 // already counts the margin on BOTH the rear (-rear_margin, since the rear
-// fix) and front ends, so the front outer face is board_d + case_margin
+// fix) and front ends, so the front outer face is case_board_d + case_margin
 // (equivalently main_depth - rear_margin). Using main_depth + case_margin
 // double-counted the margin and placed everything derived from it
 // (lip-socket lugs, magnet pockets, USB passthrough, foot bosses) ~12mm
 // past the real wall, floating in open space -- this is the bug behind the
 // "floating cubes" between the main case and the keyboard tray.
-main_front_y = board_d + case_margin;
+main_front_y = case_board_d + case_margin;
 
 module main_lip_socket() {
     // Lugs project OUTWARD (+Y) from the main case's front wall; they drop
@@ -2957,8 +3492,8 @@ magnet_d = 6; magnet_h = 3;   // 6x3mm disc magnets (was 6x2.5) -- drives BOTH s
 // Skin of solid plastic left OVER each magnet pocket instead of cutting
 // straight through to the outer face -- per direction, so the holes
 // aren't visible from outside. Thin enough that the magnet still pulls
-// through it fine.
-magnet_face_t = 1.0;
+// through it fine. 1.0 -> 1.5 (2026-11-09): the pockets showed through as an impression on the face.
+magnet_face_t = 1.5;
 magnet_pad_d = magnet_d + 6; // backing-pad diameter, a comfortable rim
 magnet_pocket_depth = magnet_h + tol;
 // The pocket must actually break through into the open interior cavity
@@ -3103,9 +3638,13 @@ main_topbottom_screw_positions_raw = concat(
     [ for (p = main_topbottom_screw_xy) [p[0], main_depth - 25] ], // mirrored to the front-side row
     main_topbottom_screw_corners
 );
+// Compact: the front-left corner is the FujiNet's, so that screw moves right, past the OLED (coled_x0 ~183) -- in front
+// of both boards' front edges (the Ziggy's is at y 170.3 for x < 230) and clear of board B's PCB (x < 168.4).
+compact_left_screw_x = 174;
 main_topbottom_screw_positions = [
     for (p = main_topbottom_screw_positions_raw)
-        if (!main_screw_pos_conflicts_bay(p) && !(main_hinged && p[1] < main_depth/2)) p   // hinged: the hinge holds the back
+        if (!(drive_bays && main_screw_pos_conflicts_bay(p)) && !(main_hinged && p[1] < main_depth/2))   // hinged: the hinge holds the back
+            compact && p[0] > board_w/2 ? [compact_left_screw_x, p[1]] : p
 ];
 
 // TOP SCREW BOSSES (heat-set inserts), rebuilt per direction: "just enough for the screw support, a
@@ -3157,7 +3696,13 @@ module main_topbottom_screw_boss_top_braces() {
     for (p = main_topbottom_screw_positions) {
         hb = top_boss_to_roof ? top_roof_h_at(p[1]) : top_boss_h_at(p) - top_boss_chamfer;
         wall_x = p[0] < board_w/2 ? right_inner_x : left_inner_x;
-        if (!main_topbottom_is_rr(p)) {
+        if (compact && p[0] == compact_left_screw_x) {   // compact: the moved boss, braced to the front wall instead (a side
+            yf = main_front_y - wall + sink;               // brace would cross the OLED and the FujiNet)
+            hull() for (x = [p[0] - top_boss_brace_w/2, p[0] + top_boss_brace_w/2 - 0.01])
+                hull() for (y = [p[1], yf - 0.01])
+                    translate([x, y, parting_h - 0.01]) cube([0.01, 0.01, top_roof_h_at(y)]);
+        }
+        else if (!main_topbottom_is_rr(p)) {
             x0 = min(wall_x - (wall_x < p[0] ? sink : 0), p[0]);
             len = abs(wall_x - p[0]) + sink;
             ya = p[1] - top_boss_brace_w/2;  yb = p[1] + top_boss_brace_w/2;
@@ -3244,8 +3789,12 @@ topbottom_boss_od = 10;
 topbottom_boss_shaft_d = 3.6; // M3 clearance -- the screw passes through freely here,
                                 // it only THREADS into the top shell's own boss above
 topbottom_boss_head_d = 7;    // M3 pan/socket head clearance
-topbottom_boss_head_h = 8;    // how tall the head pocket is, on the UNDERSIDE of the boss
-topbottom_boss_h = parting_h; // was standoff_height -- see comment above
+// Hinged builds: the only top/bottom screws left are the two front corners, which thread into the wedge's underside at
+// the skirt line (front_deck_h), so the bosses rise with the base's front to there. The head pocket rises by the same
+// amount, which keeps the screw the same length.
+topbottom_boss_rise = main_hinged && !compact ? front_deck_h - parting_h : 0;   // compact: the lid's own bosses, as the plain top
+topbottom_boss_head_h = 8 + topbottom_boss_rise;    // how tall the head pocket is, on the UNDERSIDE of the boss
+topbottom_boss_h = parting_h + topbottom_boss_rise; // was standoff_height -- see comment above
 topbottom_cone_base_d = 7;    // cone tip base -- fits within the top boss's own 8mm OD
 topbottom_cone_top_d  = 5;    // cone tip peak -- comfortably larger than the shaft hole (3.6)
 topbottom_cone_h      = 1.5;
@@ -3328,6 +3877,7 @@ module main_case_bottom() {
                 main_support_beam();
                 main_beam_cross_braces();
                 main_rear_support_ribs();
+                if (is_ziggy) main_ziggy_bulkhead();
                 main_cn4_rib();
                 main_kbpcb_mount();
                 main_usbc_trigger_standoffs_solid();
@@ -3337,18 +3887,23 @@ module main_case_bottom() {
                     // the cut has nothing here yet to remove (this was the actual bug: the
                     // solid, added afterward, just plugged the floor's own hole from above)
                 if (kb_join_magnets) main_magnet_pads();
-                if (main_hinged) main_faceplate_channels(); else main_faceplate_stops();
+                if (main_fp_merged) ; else if (main_hinged) main_faceplate_channels(); else main_faceplate_stops();
+                if (main_side_de9) main_side_de9_box();
                 if (kb_join_keys) main_km_pads();
                 if (kb_join_magnets && lip_socket_tabs_enabled) main_lip_socket();
             }
-            main_faceplate_window(); // replaces the separate USB / LED / button cutouts: the shared faceplate carries them now
-            main_faceplate_floor_pilots();
+            if (main_fp_merged) main_fp_merged_openings();
+            else {
+                main_faceplate_window(); // replaces the separate USB / LED / button cutouts: the shared faceplate carries them now
+                main_faceplate_floor_pilots();
+            }
+            if (main_side_de9) main_side_de9_cut();
             if (cn3_bump) main_cn3_access_cut();
-            main_cable_raceway_end_cuts();
-            main_cable_raceway_floor_cut();
+            if (cable_raceway) { main_cable_raceway_end_cuts(); main_cable_raceway_floor_cut(); }
             if (!onepiece_hinged) main_pcb_edge_lip_relief();
             else intersection() { main_pcb_edge_lip_relief(); onepiece_hinged_groove_zone(); }   // sides only, see there
             main_usbc_trigger_cutout();
+            main_cart_slot_sill_cut();
             main_standoffs_holes(); // cut LAST, after every other solid is unioned in,
                                      // so nothing (e.g. the cart support platform,
                                      // which overlaps a couple of these) can silently
@@ -3365,7 +3920,7 @@ module main_case_bottom() {
         // outside the differenced union, so main_cn3_access_cut() (which
         // fills the whole 42x42 opening these sit inside) can't carve
         // them back out.
-        main_cable_raceway();
+        if (cable_raceway) main_cable_raceway();
         main_cn1_raceway_braces(); // same reasoning -- needs to merge with
                                     // the raceway's own solid roof, added
                                     // here right alongside it
@@ -3374,7 +3929,7 @@ module main_case_bottom() {
             main_cn3_hopper();
             main_cn3_pedestal();
             main_cn3_new_standoff();
-        } else
+        } else if (!is_ziggy)   // the CoCo 3's corner screw; the Ziggy's front-right hole is one of its own standoffs
             main_cn3_braced_standoff();
     }
 }
@@ -3398,13 +3953,13 @@ badge_chamfer  = 0.6;   // the recess's wall also tapers outward by this much (p
 // Horizontal placement. Seen from the FRONT the machine's left is +X (the cart slot on the right is at -X). "left" lines
 // the badge's left edge up with the left edge of the drive-bay opening (X = board_w/2 + floppy_face_w/2); "center" and
 // "right" are the alternatives.
-badge_align = "left";
+badge_align = compact ? "center" : "left";   // compact: the FujiNet bump takes the slope's left end
 badge_cx = (badge_align == "left")  ? board_w/2 + floppy_face_w/2 - badge_width/2
          : (badge_align == "right") ? board_w/2 - floppy_face_w/2 + badge_width/2
          :                            board_w/2;
 ramp_m_ = (front_deck_h - rear_tower_h) / (main_break2_y - main_break1_y);   // dz/dy of the ramp (negative)
 ramp_ang = atan(-ramp_m_);                                                    // ramp angle from horizontal
-ramp_strip = (bay_face_z0 - front_deck_h) / sin(ramp_ang);                    // slope length: bay bottom edge -> ramp bottom edge
+ramp_strip = ((compact ? rear_tower_h : bay_face_z0) - front_deck_h) / sin(ramp_ang);   // slope length: bay bottom edge (compact: the roof) -> ramp bottom edge
 badge_gap = (ramp_strip - badge_height) / 2;                                  // margin above and below the badge
 echo(str("Badge: ramp strip below the bay = ", ramp_strip, "mm along the slope; badge ", badge_height, "mm -> ", badge_gap,
          "mm margin each side", badge_gap < 1 ? "  ** TOO TIGHT **" : ""));
@@ -3457,8 +4012,8 @@ module main_case_top() {
                     difference() {
                         main_top_inner_cavity();
                         union() {
-                            main_floppy_bay_duct_protect();
-                            main_floppy_bay_roof_fill_protect();
+                            if (drive_bays) main_floppy_bay_duct_protect();
+                            if (drive_bays) main_floppy_bay_roof_fill_protect();
                             main_ceiling_fillet_protect();
                         }
                     }
@@ -3467,16 +4022,15 @@ module main_case_top() {
                 main_topbottom_screw_boss_top_braces();
                 main_badge_pad();
                 if (!main_hinged) {          // hinged: both belong to the back plate instead (main_back_plate)
-                    main_dvio_bosses();
-                    main_top_rear_gussets();
+                    main_video_mounts();
+                    main_rear_braces();
                 }
-                main_top_spine_ribs();
+                if (drive_bays) main_top_spine_ribs();   // compact: shallow roof ribs instead (main_lid_ribs)
             }
             main_louvers();
             main_connector_cutouts_top();
-            main_dvio_cutouts();
-            main_dvio_boss_holes();
-            main_floppy_bay_notch();
+            main_video_cutouts();
+            if (drive_bays) main_floppy_bay_notch();
             main_topbottom_screw_boss_top_holes();   // last: see its comment
             main_cart_guide_top_clearance();
             main_badge_recess();
@@ -3485,14 +4039,14 @@ module main_case_top() {
         // reasoning as main_cable_raceway() in main_case_bottom(): they're
         // built to already avoid the notch on their own, so nothing
         // upstream should be able to carve them back out.
-        difference() {
+        if (drive_bays) difference() {
             main_floppy_bay_bulkhead_solid();
             main_floppy_bay_bulkhead_holes();
         }
-        main_floppy_bay_brackets();
-        main_floppy_bay_bracket_cross_braces();
-        main_floppy_bay_center_web();
-        if (floppy_floor_fillet) main_floppy_bay_floor_fillet();
+        if (drive_bays) main_floppy_bay_brackets();
+        if (drive_bays) main_floppy_bay_bracket_cross_braces();
+        if (drive_bays) main_floppy_bay_center_web();
+        if (drive_bays && floppy_floor_fillet) main_floppy_bay_floor_fillet();
     }
 }
 
@@ -3527,21 +4081,31 @@ main_seam_pin_chamfer = 0.8;
 // [y0, y1, z0, z1, screw y, screw z, pin y, pin z, slot direction (+1 up / -1 down), optional [y1 left, y1 right]]
 main_seam_rear_in_y = -(rear_margin - wall);   // rear wall inner face
 main_seam_drive_top = floppy_opening_z0 + floppy_h + floppy_fit_clear_h;
+main_seam_mid_y0 = board_d*0.35 + vent_slot_len/2 + 0.8;   // just in front of the centre vent bank
+main_seam_mid_screw_y = is_ziggy ? main_seam_mid_y0 + 4.5 : 80;
 main_seam_lugs_bottom = concat([
     [main_seam_rear_in_y - 0.5, 15, 1, 15,   3.5, 8,   10, 8,   +1],
-    [board_d*0.35 + vent_slot_len/2 + 0.8, main_kbpcb_origin[1] - 1.4, 1, 15,   80, 8.5,   89, 8.5,   +1],
-], main_hinged ? [
+    [main_seam_mid_y0, main_kbpcb_origin[1] - 1.4, 1, 15,   main_seam_mid_screw_y, 8.5,   main_seam_mid_screw_y + 9, 8.5,   +1],
+], main_hinged && !compact ? [   // compact: the plate is only ~30 tall above the base and all openings -- no lug of its own
     // Hinged: the back plate is part of the bottom, so its two halves get a lug of their own, on the plate's inner face
     // above the JK4 opening (top z 41.9; bottom kept 6mm clear so the board can still be tilted in) and below the
     // hinge. The left half stays inside the 5mm gap behind the DV I/O board (its bosses stand 5mm off the wall, its
     // right edge at X~132), so it is only ~3mm deep there -- the head's counterbore opens out of its front face.
     // Screw in from the left, through that gap: bolt the halves BEFORE fitting the DV I/O board.
-    [main_seam_rear_in_y - 0.5, 5.5, 48, 64,   1.1, 58,   0.5, 52,   +1,   [3.0, 5.5]],
+    // RGBtoHDMI build: that height is the Pi's shelf, so the lug goes up above it (screw clear of the standoffs) -- still
+    // screwed in from the left, along the shelf, before the Pi goes in; full depth now, no board right behind it.
+    (rgbtohdmi || video_mod) ? [main_seam_rear_in_y - 0.5, 5.5, rpi_shelf_z + 2, rpi_shelf_z + 18,   1.1, rpi_shelf_z + 12,   0.5, rpi_shelf_z + 6,   +1]
+              : [main_seam_rear_in_y - 0.5, 5.5, 48, 64,   1.1, 58,   0.5, 52,   +1,   [3.0, 5.5]],
 ] : []);
 // The top's mid lug is carried forward until it fuses into the front drive brackets' bands (a printed hinged top snapped
 // across the bare 8mm of roof between the two while its supports were being broken off; applied to every split top).
 main_seam_front_band_y0 = max(floppy_notch_y0 - min(floppy_screw_front_offsets) - 12.7, floppy_rail_y0);   // as main_floppy_bay_brackets()
-main_seam_lugs_top = [
+// Compact lid: three lugs hanging from the low roof, clear of everything on either board (parts near the seam are under
+// z 30 forward of y 25) and of the roof ribs (main_lid_ribs).
+compact_seam_lug_z0 = rear_tower_h - wall - 13;
+main_seam_lugs_top = compact ? [
+    for (y = [36, 86, 140]) [y, y + 14, compact_seam_lug_z0, rear_tower_h - wall + 0.5,   y + 4, compact_seam_lug_z0 + 6.5,   y + 10.5, compact_seam_lug_z0 + 6.5,   -1]
+] : [
     main_hinged   // hinged: the rear wall is gone from the lid, and the barrel's sweep needs y < ~6.3 kept clear
         ? [7, 21, main_seam_drive_top + 1.7, rear_tower_h - wall + 0.5,   11, 90,   17.5, 90,   -1]
         : [main_seam_rear_in_y - 0.5, 15, 82, rear_tower_h - wall + 0.5,   3.5, 88,   10, 88,   -1],
@@ -3607,7 +4171,8 @@ module main_case_top_right()    { main_seam_half(main_seam_lugs_top, +1) { main_
 // slab alone. Sloped so its long face is ~42 deg from vertical as printed; it fuses into the bulkhead's bottom edge on
 // the way, and stays under the drive envelope (floppy_opening_z0), so the drives still slide in. As wide as the rail, so
 // its top merges fully into the band (anything wider leaves a flat shelf that hangs when printed roof-down).
-module main_seam_front_gussets() {
+module main_seam_front_gussets() { if (drive_bays) main_seam_front_gussets_bays(); }
+module main_seam_front_gussets_bays() {
     g = main_seam_lugs_top[2];                    // the front lug: [y0, y1, z0, z1, ...]
     z_top = floppy_rail_z0;                       // the band's bottom edge
     z_bot = g[3] - 0.5;                           // just into the lug's top
@@ -3683,14 +4248,19 @@ module hinge_cyl(r, x0, x1, fn = 64) { translate([x0, hinge_ay, hinge_az]) rotat
 hinge_front_z = kb_back_h - kb_dz;   // the keyboard back face's top, main frame (= front_deck_h)
 hinge_front_r = sqrt((main_front_y - hinge_ay)^2 + (hinge_front_z - hinge_az)^2);
 module hinge_front_arc(r) { hinge_cyl(r, hinge_x0 - 20, hinge_x1 + 20, fn = 720); }
-module main_front_band() {   // base side
+// The lid's own seam: an arc about the hinge axis through the bottom of its flat front (the bay plane at the skirt line).
+// Below that the base keeps the walls, so the lid's lower front corners swing forward along the arc without hitting them.
+hinge_lid_r = compact ? hinge_front_r   // compact: the lid runs to the front wall, so its seam is the wedge's arc
+                      : sqrt((main_bay_plane_y - hinge_ay)^2 + (front_deck_h - hinge_az)^2);
+// Base side: the case's walls up to the skirt line, outside the lid's arc. The wedge sits on top of them.
+module main_front_band() {
     difference() {
         intersection() {
-            main_case_top();
-            translate([-500, main_front_y - 40, -500]) cube([1000, 100, 1000]);
+            difference() { main_top_outer_solid(); main_top_inner_cavity(); }
+            translate([-500, (compact ? main_front_y : main_bay_plane_y) - 40, parting_h - 0.01]) cube([1000, 500, front_deck_h - parting_h + 0.01]);
         }
-        hinge_front_arc(hinge_front_r);
-        main_front_band_fp_gap();
+        hinge_front_arc(hinge_lid_r);
+        if (main_fp_lid_gap) main_front_band_fp_gap();
     }
 }
 // Above the main faceplate's window both narrow bits are gone: the band's (it stopped the plate dropping in from
@@ -3703,10 +4273,6 @@ module main_faceplate_hinged_ext() {
     y0 = main_front_y - fp_out_gap - fp_t;
     translate([main_fp_win_x0 + fp_clr, y0, main_fp_z1 - fp_clr - 1])   // 1mm into the plate below, so it fuses
         cube([main_fp_win_x1 - main_fp_win_x0 - 2*fp_clr, fp_t, front_deck_h - (main_fp_z1 - fp_clr - 1)]);
-}
-module main_lid_fp_cut() {   // the lid's side of it -- reaching back past the skirt's inner corner fillet, which would
-                             // otherwise be left as a thin free-hanging ledge (and swings into the plate's top edge)
-    translate([main_fp_win_x0, main_front_y - wall - 4, parting_h - 1]) cube([main_fp_win_x1 - main_fp_win_x0, wall + 5, front_deck_h + hinge_split_gap - parting_h + 1]);
 }
 // Hinged build: the taller plate is braced at its sides by a channel on the inside of the wall at each window end
 // (instead of main_faceplate_stops): the plate has a tab each side reaching fp_tab_out past the window edge, just
@@ -3776,36 +4342,178 @@ module main_cart_guide_swing_clear() {
 
 module main_lid() {
     intersection() {
-    hinge_front_arc(hinge_front_r - hinge_split_gap);
+    hinge_front_arc(hinge_lid_r - hinge_split_gap);
+    if (!compact) translate([-500, -500, -500]) cube([1000, 500 + main_bay_plane_y, 1000]);   // everything forward of the bay plane is the wedge's or the base's
     difference() {
         union() {
             difference() {
-                main_case_top();
+                union() { main_case_top(); main_lid_ribs(); if (!compact) main_lid_front_wall(); }
                 hinge_plate_zone(hinge_split_gap);
                 hinge_clear(true);
                 main_lid_corner_clear();
-                main_lid_fp_cut();
                 main_cart_guide_swing_clear();
+                if (!compact) main_ramp_screw_paths();
+                if (compact) cfuji_lid_cut();
             }
             for (i = [0 : hinge_n - 1]) if (hinge_is_lid(i)) hinge_knuckle(i);
+            if (!compact) {
+                main_ramp_peg_ribs();
+                if (lid_bay_breakaway) main_lid_bay_breakaway();
+            }
         }
         hinge_pin_hole();
     }
     }
 }
-// Plate gussets: the rear gussets (main_top_rear_gussets) re-homed onto the plate, flipped so the point is at the
-// BOTTOM (printed floor-down, the long sloped face is ~8 deg off vertical). The three short stubs by the DV I/O panel
-// stay short.
-module main_plate_gusset(gx, w, z_top) {
-    y_wall = hinge_split_y;
-    z_low = parting_h + 1;
-    translate([gx - w/2, 0, 0]) rotate([90, 0, 90]) linear_extrude(height = w)
-        polygon([[y_wall - 0.5, z_low], [y_wall + gusset_run, z_top], [y_wall - 0.5, z_top]]);
+// Built-in breakaway supports in the two drive openings: printed roof-down, each opening's lower edge is a 102mm bridge.
+// A comb in each, posts standing on the opening's top edge (the print's floor) on a thin neck, stopping breakaway_z_gap
+// short of the lower edge, tied together across the middle so the comb comes out in one piece. Snap it out before fitting
+// drives and file the neck nubs.
+lid_bay_breakaway = true;
+lid_ba_n      = 6;     // posts per opening: ~13mm bridges between them
+lid_ba_post_w = 1.6;   // along X
+lid_ba_neck_w = 0.8;
+lid_ba_neck_h = 0.8;
+lid_ba_y_clr  = 0.3;   // in from the wall's faces
+lid_ba_tie_h  = 1.2;
+lid_ba_tie_d  = 1.2;   // the tie's depth (Y), centred in the wall
+module main_lid_bay_breakaway() {
+    w = floppy_w + floppy_fit_clear_w;  h = floppy_h + floppy_fit_clear_h;  z0 = floppy_opening_z0;  z1 = z0 + h;
+    y0 = floppy_bulkhead_y0 + lid_ba_y_clr;  d = floppy_bulkhead_t - 2*lid_ba_y_clr;
+    for (i = [-1, 1]) {
+        ox = board_w/2 + i*(floppy_w + floppy_bay_gap)/2 - w/2;
+        xs = [for (k = [1 : lid_ba_n]) ox + k*w/(lid_ba_n + 1)];
+        for (x = xs) {
+            translate([x - lid_ba_post_w/2, y0, z0 + breakaway_z_gap]) cube([lid_ba_post_w, d, h - breakaway_z_gap - lid_ba_neck_h]);
+            translate([x - lid_ba_neck_w/2, y0, z1 - lid_ba_neck_h - 0.01]) cube([lid_ba_neck_w, d, lid_ba_neck_h + 0.5]);
+        }
+        translate([xs[0], y0 + d/2 - lid_ba_tie_d/2, (z0 + z1)/2 - lid_ba_tie_h/2])
+            cube([xs[lid_ba_n - 1] - xs[0], lid_ba_tie_d, lid_ba_tie_h]);
+    }
 }
-module main_plate_gussets() {
-    for (g = rear_gaps())
-        main_plate_gusset(g[0], g[1], main_top_rear_gusset_is_stub(g[0]) ? parting_h + 1 + gusset_stub_h
-                                                                           : hinge_az - hinge_r - hinge_clr - 1);
+// ---- HINGED LID: THE WEDGE ----
+// The angled front printed badly as part of the lid (roof-down it is a steep overhang). In hinged builds the lid stops at
+// the bay plane with a flat front wall, and the slope is its own part, main_top_ramp: a solid triangular wedge, printed
+// face down (bed texture on the face) with sparse infill carrying its flat back, so it needs no support. It sits on the
+// base's front walls at the skirt line, M3 screws through the lid's front wall thread into its back, and the two front
+// corner screws come up through the base into its underside.
+ramp_lid_wall_t = floppy_bulkhead_t;   // the lid's front wall: flush with the bulkhead the drives mount in
+ramp_tip_land   = 0.8;   // the wedge's top edge is cut off where it gets this thin; finer than that wouldn't print
+ramp_pilot_depth = 12;
+ramp_pilot_face  = 1.5;  // a pilot stops at least this far behind the sloped face
+// screws through the lid's wall: [x, z]. Beside the drive opening on each side, and in a row under it, clear of the
+// base's faceplate gap and the seam at X 140 (both halves get their own).
+ramp_row_z = (front_deck_h + bay_face_z0) / 2;   // half way up the strip under the drive opening
+ramp_screws = [[-2.4, front_deck_h + 11], [-2.4, front_deck_h + 39], [board_w + 2.4, front_deck_h + 11], [board_w + 2.4, front_deck_h + 39],
+               [30, ramp_row_z], [70, ramp_row_z], [110, ramp_row_z], [170, ramp_row_z], [210, ramp_row_z], [250, ramp_row_z]];
+ramp_top_z = rear_tower_h - (hinge_split_gap + ramp_tip_land) * (rear_tower_h - front_deck_h) / (main_break2_y - main_break1_y);
+function ramp_depth_at(z) = (rear_tower_h - z) * (main_break2_y - main_break1_y) / (rear_tower_h - front_deck_h);
+// The frame's top bar is thin (the slope has only just left the lid's face up there) and too long to hold by its ends
+// alone: its opening stops ramp_bar_extra below the bay's top edge -- still clear of a filler plate's flange -- and pegs on
+// its back locate it in blind holes in the lid's face, clear of the seam at X 140 so both halves get their own.
+ramp_bar_extra = 3;
+ramp_peg_d     = 3;
+ramp_peg_hole_d = 3.5;
+ramp_peg_l     = 2.5;   // reach into the lid's 4mm wall
+ramp_peg_hole_depth = 3;
+// Three crush ribs down each hole grip the pin; they deform as it goes in, so the fit doesn't hinge on the hole's printed
+// size. One on the side that is the hole's floor as the lid prints (roof-down), the other two 120 degrees round from it.
+ramp_peg_rib_tip_r = 1.35;   // 0.15 inside the pin's surface
+ramp_peg_rib_w     = 1.2;    // at the hole's wall
+ramp_peg_rib_lead  = 0.4;    // the ribs stop this far behind the lid's face
+ramp_peg_xs    = [30, 75, 120, 160, 205, 250];
+ramp_peg_z     = (bay_face_z1 - ramp_bar_extra + ramp_top_z) / 2;
+// frame on the slope: origin at its bottom edge on the outer face, x as the case, +y up the slope, +z into the case
+module ramp_frame() { translate([0, main_break2_y, front_deck_h]) rotate([180 - ramp_ang, 0, 0]) children(); }
+module main_lid_front_wall() {
+    difference() {
+        intersection() {
+            main_top_outer_solid();
+            translate([-500, main_bay_plane_y - ramp_lid_wall_t, front_deck_h]) cube([1000, ramp_lid_wall_t, 500]);   // flat-bottomed, well clear of the board
+        }
+        main_floppy_bay_bulkhead_holes();
+    }
+}
+module main_top_ramp_placed() {
+    y0 = main_bay_plane_y + hinge_split_gap;
+    z0 = front_deck_h + hinge_split_gap;
+    intersection() {
+        hinge_front_arc(hinge_front_r - hinge_split_gap);
+        union() {
+        for (x = ramp_peg_xs) translate([x, main_bay_plane_y - ramp_peg_l, ramp_peg_z]) rotate([-90, 0, 0]) {
+            cylinder(d1 = ramp_peg_d - 0.8, d2 = ramp_peg_d, h = 0.4);   // lead-in
+            translate([0, 0, 0.39]) cylinder(d = ramp_peg_d, h = ramp_peg_l + hinge_split_gap - 0.39 + 0.5);   // 0.5 into the bar
+        }
+        difference() {
+            intersection() {
+                main_top_outer_solid();
+                translate([-500, y0, z0]) cube([1000, 500, ramp_top_z - z0]);
+            }
+            // the drives' opening: a closed frame, so the wedge surrounds the bays on all four sides
+            rounded_rect_prism_y(board_w/2 - floppy_face_w/2, board_w/2 + floppy_face_w/2,
+                                 bay_face_z0, bay_face_z1 - ramp_bar_extra, y0 - 1, main_front_y + 5, floppy_notch_corner_r);
+            main_badge_recess();
+            for (s = ramp_screws) translate([s[0], y0 - 1, s[1]]) rotate([-90, 0, 0])
+                cylinder(d = m3_pilot_d, h = 1 + min(ramp_pilot_depth, ramp_depth_at(s[1]) - hinge_split_gap - ramp_pilot_face));
+            for (p = main_topbottom_screw_positions) {   // the front corner screws, from below: as the lid's bosses had
+                translate([p[0], p[1], z0 - 1]) cylinder(d = top_boss_insert_d, h = top_boss_insert_depth + 1);
+                translate([p[0], p[1], z0 - 0.01]) cylinder(d1 = topbottom_cone_base_d, d2 = topbottom_cone_top_d, h = topbottom_cone_h + 0.01);
+            }
+        }
+        }
+    }
+}
+// printed face down: turned back out of the slope's frame (a rotation, not a mirror), its back up
+module main_top_ramp(side = 0) {
+    rotate([-(180 - ramp_ang), 0, 0]) translate([0, -main_break2_y, -front_deck_h])
+        if (side == 0) main_top_ramp_placed();
+        else intersection() {
+            main_top_ramp_placed();
+            translate([side < 0 ? -500 : main_split_x, -500, -500]) cube([side < 0 ? main_split_x + 500 : 2000, 2000, 2000]);
+        }
+}
+// The lid's side: a clearance hole through its front wall for each screw, with room behind for the head and driver.
+module main_ramp_screw_paths() {
+    yw = main_bay_plane_y - ramp_lid_wall_t;
+    for (s = ramp_screws) translate([s[0], 0, s[1]]) rotate([-90, 0, 0]) {
+        translate([0, 0, yw - 1]) cylinder(d = 3.4, h = ramp_lid_wall_t + 2);
+        translate([0, 0, yw - 25]) cylinder(d = 7.5, h = 25);
+    }
+    for (x = ramp_peg_xs) translate([x, main_bay_plane_y - ramp_peg_hole_depth, ramp_peg_z]) rotate([-90, 0, 0])
+        cylinder(d = ramp_peg_hole_d, h = ramp_peg_hole_depth + 1);
+}
+module main_ramp_peg_ribs() {
+    R = ramp_peg_hole_d / 2;
+    for (x = ramp_peg_xs, a = [-90, 30, 150])   // local -y is world +Z
+        translate([x, main_bay_plane_y - ramp_peg_hole_depth - 0.2, ramp_peg_z]) rotate([-90, 0, 0])
+            linear_extrude(height = ramp_peg_hole_depth + 0.2 - ramp_peg_rib_lead)
+                rotate(a) polygon([[ramp_peg_rib_tip_r, 0], [R + 0.3, ramp_peg_rib_w/2], [R + 0.3, -ramp_peg_rib_w/2]]);
+}
+// ---- HINGED LID: STRENGTH RIBS ----
+// Ribs across under the roof, side wall to side wall, to carry a ~5kg monitor on top: deep behind the drives, shallow
+// above them (the drives slide in under them). Ribs up the inside of both side walls at the same Ys tie the roof ribs down
+// to the lid's bottom edge -- the walls' lower ~32mm (the last part printed, roof-down) were bare and wobbled while printing.
+// On the slats between the side vents, so the vents stay open; on the cartridge side, above the cartridge slot.
+lid_roof_ribs = compact ? [[30.5, 4], [58.5, 4], [100.5, 4], [130, 4]]   // compact: the FujiNet's parts reach z ~38, the roof is at 51.1
+                        : [[30.5, 20], [58.5, 12], [100.5, 12], [130, 12]];   // [y, depth under the roof]
+lid_rib_t = 3;
+lid_side_rib_d = 5;
+lid_side_rib_t = 2.4;
+lid_cart_front_y = 117;   // the cartridge slot's front edge in the lid's right wall (y ~116), plus a little
+module main_lid_ribs() {
+    xi = case_margin - wall;
+    roof = rear_tower_h - wall;
+    cart_z1 = parting_h + cart_slot_h + cart_slot_margin_h;
+    for (r = lid_roof_ribs) {
+        translate([-xi - 1, r[0] - lid_rib_t/2, roof - r[1]]) cube([board_w + 2*xi + 2, lid_rib_t, r[1] + 0.5]);
+        for (s = [-1, 1]) if (!(compact && s > 0 && r[0] > cfuji_y_back - 3)) {   // compact: not down the wall beside the FujiNet
+            z0 = (s < 0 && r[0] < lid_cart_front_y) ? cart_z1 + 0.7
+               : (compact && s > 0 && r[0] < cpi_y0 + rpi_w + 2) ? cpi_z0 + 18 + 0.6   // compact: over the Pi + hat
+               : parting_h;
+            translate([s < 0 ? -xi - 1 : board_w + xi - lid_side_rib_d, r[0] - lid_side_rib_t/2, z0])
+                cube([lid_side_rib_d + 1, lid_side_rib_t, roof + 0.5 - z0]);
+        }
+    }
 }
 // Hinged one-piece: the decorative groove round the base's top edge (main_pcb_edge_lip_relief) is kept only along the
 // left and right sides, forward of the back plate's corner returns -- across the back, under the plate and returns, it
@@ -3815,16 +4523,8 @@ module onepiece_hinged_groove_zone() {
     translate([-500, y0, -500]) cube([500 - (case_margin - wall), 1000, 1000]);
     translate([board_w + case_margin - wall, y0, -500]) cube([1000, 1000, 1000]);
 }
-// Hinged one-piece: each rear PCB rib's wall step (rib_wall_bump_run deep, just above the board) carried on up the back
-// plate as a fin, as high as the plate gussets go.
-module main_plate_rib_fins() {
-    iy = -(rear_margin - wall);
-    for (x = rear_rib_positions)
-        translate([x - rear_rib_w/2, iy - 0.5, standoff_height])
-            cube([rear_rib_w, rib_wall_bump_run + 0.5, hinge_az - hinge_r - hinge_clr - 1 - standoff_height]);
-}
-// Hinged one-piece: a solid post up each back corner, the lid screw bosses' diameter, floor to just under the hinge.
-// Trimmed flat at the rear cartridge guide's inner face so the one on that side doesn't reach into the slot.
+// Every hinged build (one-piece or split, either board): a solid post up each back corner, the lid screw bosses'
+// diameter, floor to just under the hinge -- the back corners cracked in transport without them. Trimmed flat at the rear cartridge guide's inner face so the one on that side doesn't reach into the slot.
 module main_plate_corner_posts() {
     r = top_boss_d/2;  iy = -(rear_margin - wall);
     for (x = [-(case_margin - wall) + r, board_w + case_margin - wall - r])
@@ -3849,9 +4549,9 @@ module main_back_plate() {
                 main_case_top();
                 hinge_plate_zone();
             }
-            main_dvio_bosses(tip = -1);
-            main_plate_gussets();
-            if (onepiece_hinged) { main_plate_rib_fins(); main_plate_corner_posts(); }
+            main_video_mounts(tip = -1);
+            main_rear_braces(plate = true);
+            main_plate_corner_posts();
             for (i = [0 : hinge_n - 1]) if (!hinge_is_lid(i)) {
                 sg = hinge_seg(i);
                 hinge_knuckle(i);
@@ -3861,18 +4561,38 @@ module main_back_plate() {
                         translate([sg[0] + hinge_gap/2, hinge_split_y - 0.5, zp - 0.01]) cube([sg[1] - sg[0] - hinge_gap, 0.5, 0.01]);
                     }
                     main_top_outer_solid();
+                    // compact: the chin comes down level with the DIN jacks' tops -- kept behind them (compact_chin_y1)
+                    if (compact) translate([-500, -500, -500]) cube([1000, 500 + compact_chin_y1, 1000]);
                 }
             }
         }
         hinge_clear(false);
         hinge_return_sweep_clear();
-        main_dvio_cutouts();
-        main_dvio_boss_holes();
+        main_video_cutouts();
         hinge_pin_hole();
+        if (compact) main_connector_cutouts_top();   // compact: the chins reach down past the openings' tops -- keep them open
     }
 }
+compact_chin_y1 = 0.7;   // the CoCo 3's DIN jacks' tops reach back to y 1.24 (Ziggy 2.22)
 module main_top_part()    { if (main_hinged) main_lid(); else main_case_top(); }
-module main_bottom_part() { if (main_hinged) union() { main_case_bottom(); main_back_plate(); main_front_band(); } else main_case_bottom(); }
+module main_bottom_part() {
+    if (!main_hinged) main_case_bottom();
+    else if (compact)
+        difference() {
+            union() {
+                main_case_bottom(); main_back_plate(); main_front_band();
+                if (main_fp_merged && main_fp_lid_gap) main_fp_merged_fill();
+                compact_base_add();
+            }
+            compact_base_cut();
+        }
+    else if (main_fp_merged && !main_side_de9 && !main_kbB_de9)
+        difference() {
+            union() { main_case_bottom(); main_back_plate(); main_front_band(); main_fp_merged_fill(); main_front_de9_box(); }
+            main_front_de9_cut();
+        }
+    else union() { main_case_bottom(); main_back_plate(); main_front_band(); if (main_fp_merged && main_fp_lid_gap) main_fp_merged_fill(); }
+}
 echo(str("Seam lugs: top mid lug bottom ", main_seam_lugs_top[1][2], " vs drive top ", main_seam_drive_top,
          "; bottom mid lug ", main_seam_lugs_bottom[1][0], "..", main_seam_lugs_bottom[1][1],
          " (vents end ", board_d*0.35 + vent_slot_len/2, ", board B from ", main_kbpcb_origin[1], ")"));
@@ -4162,7 +4882,7 @@ module kb_cable_bay() {
 // It sits level with J6 (same ky) in the solid shelf zone behind the hollow -- the hollow under the keys is only
 // ~14mm tall there at this slope, too shallow for a 12.5mm connector plus its body -- and a straight ribbon
 // channel runs from the controller tunnel out to the connector's body pocket.
-de9_enabled = !one_piece_bottom;   // one-piece: no DE-9 (its pocket and ribbon channel were most of the keyboard's support-needing overhangs)
+de9_enabled = !one_piece_bottom && !kbA_de9;   // board-mounted J2 replaces it (kbA_de9); one-piece: no DE-9 (its pocket and ribbon channel were most of the keyboard's support-needing overhangs)
 de9_y = kb_pocket_y1 - 3.5;          // just behind the keys, in the solid rim (was level with J6 -- but J6 moved 40mm forward when the
                                      // board did, and the connector's body pocket would have poked above the keyboard plane there)
 de9_z = 10.75;                       // connector centre height (flange 12.55 tall: z 4.5 .. 17.0); low, so its body pocket (top z 18.25)
@@ -4200,7 +4920,7 @@ module kb_de9() {
         cube([x_body0 - x_tun + 0.01, de9_ch_w, de9_ch_h]);
 }
 
-module kb_boardA_access() {
+module kb_boardA_access(usb_w = kb_usb_w, usb_h = kb_usb_h, btn_dx = 0, btn_dz = 0) {
     // Openings in the back wall, positioned from the REAL stuffed board (Coco_pico_keyb.stl): USB jack,
     // both LEDs, and the button cap. "face_z" is the PCB face the components stand on: the top when
     // upright, the bottom when flipped.
@@ -4208,14 +4928,14 @@ module kb_boardA_access() {
     face_z = kbA_flipped ? kbA_pcb_z : kbA_pcb_z + kbpcb_thickness;
     usb_z = face_z + sgn*kbpcb_usb_z;
     translate([kbA_pt(kbpcb_usb_x - 79.0, 0)[0], kbA_wall_y0 + kb_wall/2, usb_z])
-        rect_cutout(kb_usb_w, kb_usb_h, kb_wall + 2);
+        rect_cutout(usb_w, usb_h, kb_wall + 2);
     for (p = [kbpcb_led1_pos, kbpcb_led2_pos]) {
         q = kbA_pt(p[0], p[1]);
         translate([q[0], q[1] - 2, face_z + sgn*kbpcb_led_z])
             rotate([-90, 0, 0]) cylinder(d = kbpcb_led_access_d, h = kbA_wall_y1 + 1 - (q[1] - 2));
     }
     q = kbA_pt(kbpcb_button_pos[0], kbpcb_button_pos[1]);
-    translate([q[0], q[1] - 2, face_z + sgn*kbpcb_btn_z])
+    translate([q[0] + btn_dx, q[1] - 2, face_z + sgn*kbpcb_btn_z + btn_dz])
         rotate([-90, 0, 0]) cylinder(d = kbpcb_button_access_d, h = kbA_wall_y1 + 1 - (q[1] - 2));
     // where board B's own opening lands in THIS frame -- the two only need to overlap
     b_z = kbpcb_screw_boss_h + kbpcb_thickness + kbpcb_usb_z + kb_dz;
@@ -4223,6 +4943,32 @@ module kb_boardA_access() {
              "  vs board B ", b_z - kb_usb_h/2, "..", b_z + kb_usb_h/2));
     echo(str("USB jack mouth -> board B's jack mouth across the cable bay: ~",
              kbA_setback - kbpcb_edge_poke + kb_wall + kb_cable_bay_d + wall + 3 - kbpcb_edge_poke, "mm"));
+}
+// ---- Board A's own DE-9 (J2), from Coco_pico_keyb.step (the stuffed-board STL predates it) ----
+// DSUB-9_Pins_Horizontal ... Housed, at board (156, -36.34) rot 180. In the board's STL frame: flange/housing X 135.06..165.86
+// (30.8), its front face 0.16 BEHIND the USB edge (y -27.66 vs -27.5), PCB top .. +12.5; the D shell X 142.19..158.73,
+// 2.1..10.4 above the PCB top, reaching y -22.46 = 5.04 past the edge -> through the plate, ~1 past the wall's back face.
+// The plate gets a plug opening (main_fp_de9 pocket size, which fits a 26-wide dongle and the screw locks) right through
+// it, so the plug's body reaches the flange (1.2 behind the wall's inner face) instead of stopping on the plate ~4mm short.
+kbA_de9_x  = 150.46;   // D centre, board STL X
+kbA_de9_z  = 6.25;     // D centre above the PCB top
+kbA_de9_flange = [30.8, 12.5];
+kbA_de9_open_w = main_fp_de9_pocket_w;   // 33
+kbA_de9_open_h = main_fp_de9_pocket_h;   // 14.2
+module kb_boardA_de9_access() { if (kbA_de9 && !kbA_flipped) kb_boardA_de9_open(); }
+module kb_boardA_de9_open() {   // ungated: main_fp_merged_openings also uses it for board B's J2 (main_kbB_de9)
+    x = kbA_pt(kbA_de9_x - 79, 0)[0];
+    z = kbA_pcb_z + kbpcb_thickness + kbA_de9_z;
+    translate([x - kbA_de9_open_w/2, kbA_wall_y0 - 0.5, z - kbA_de9_open_h/2])
+        cube([kbA_de9_open_w, kb_wall + 1, kbA_de9_open_h]);
+}
+// the connector itself, as boxes, for fit checks (kb frame)
+module kb_boardA_de9_model() {
+    x = kbA_pt(kbA_de9_x - 79, 0)[0];
+    zt = kbA_pcb_z + kbpcb_thickness;
+    ye = kbA_edge_ky;
+    translate([kbA_pt(135.06 - 79, 0)[0], ye - 9.66, zt]) cube([kbA_de9_flange[0], 9.5, kbA_de9_flange[1]]);
+    translate([kbA_pt(142.19 - 79, 0)[0], ye - 0.2, zt + 2.1]) cube([16.54, 5.24, 8.3]);
 }
 module kb_boardA_floor() {
     // refill the floor under the bay, after the grill ovals cut through it
@@ -4433,6 +5179,7 @@ module kb_faceplate() {
     kb_plate_flat() difference() {
         kb_plate_solid();
         kb_boardA_access();
+        kb_boardA_de9_access();
     }
 }
 
@@ -4626,6 +5373,7 @@ module kb_case_bottom(joiners = true) {   // joiners = false for the one-piece p
                 kb_boardA_bay();
                 kb_cable_bay();
                 kb_boardA_access();
+                kb_boardA_de9_access();
                 kb_plate_slot();
                 kb_plate_grooves();
                 if (de9_enabled) kb_de9();
@@ -5059,6 +5807,197 @@ assert(oled_va_z() + oled_va[1] + oled_win_m < tray_h - 0.8, "OLED viewing area 
 assert(tray_d <= floppy_d, "tray deeper than the bay's drive depth");
 
 // ============================================================================
+// COMPACT CASE (compact = true)
+// ============================================================================
+// No drive bays: the lid is compact_roof_h tall and runs to the front wall with its own slope (its front seam is the
+// hinge arc, as the wedge's was). Everything below is in the base (main_bottom_part), both motherboards.
+//
+// FUJINET, front-left: the bare CoCo FujiNet PCB (CoCo-FujiNet-Rev000.stl) screwed to posts from the floor -- no tray.
+// The posts may only stand where neither motherboard is (else the motherboard can't be lowered in): in front of the
+// boards' front edges, and in the 10.8mm strip between the CoCo 3's left edge (x 280) and the left wall. So the board
+// sits at the far left, its front edge at the front wall: both front holes and the rear-left one get posts; the
+// rear-right one is over the CoCo 3's tab (bare PCB there), so it gets a post on the Ziggy only. The board sits just
+// above that tab. Board frame (bx along it, front edge bx 85.98; by across) -> case is a 90-degree turn, no mirror.
+cfuji_xa = 289.0;   // case x of by = 0: holes at by 2.70 land at x 286.3, the board's edge 0.85 from the wall
+cfuji_y0 = main_front_y + fuji_btn_proud - fuji_btn_tip;   // case y of bx = 0: plunger tips fuji_btn_proud past the face
+cfuji_zp = 24.7;    // PCB underside: over the CoCo 3's tab (PCB top 21.8) its solder tails (2.4) clear by 0.5
+function cfuji_pt(bx, by) = [cfuji_xa - by, cfuji_y0 + bx];
+cfuji_y_back = cfuji_y0 + fuji_pcb_bx[0];                 // ~97.2
+cfuji_x_right = cfuji_pt(0, fuji_pcb_by[1])[0];           // ~234.6, the board's edge away from the wall
+module cfuji_place() { multmatrix([[0, -1, 0, cfuji_xa], [1, 0, 0, cfuji_y0], [0, 0, 1, cfuji_zp], [0, 0, 0, 1]]) children(); }
+function cfuji_post_on(h) = is_ziggy || !(h[0] < 40 && h[1] > 30);   // the CoCo 3's tab is under the rear-right hole
+cfuji_post_d = 6.5;
+cfuji_post_pilot_depth = 8;
+cfuji_rib_w = 2;
+cfuji_rib_top = cfuji_zp - 2.6;   // under the board: clear of its solder tails
+// The ESP32-DevKitC-32U (U2) plugged into the board: its micro-USB faces the front edge, above the microSD slot, on the
+// DevKit's centre line (KiCad y 89.662 -> by 26.96). The user measured 6.5 from the FujiNet's PCB top to the DevKit's
+// underside; DevKit PCB 1.6, receptacle ~2.6 tall on its top -> centre 10.9 above the FujiNet's underside.
+cfuji_usb_by = 26.96;
+cfuji_usb_zc = fuji_pcb_t + 6.5 + 1.6 + 1.3;
+cfuji_usb_w  = 12;    // room for a cable's moulding (micro-USB overmoulds are ~11 x 7.5)
+cfuji_usb_h  = 8.5;
+// The bump: the lid's slope is too low for the board's front at the front wall (32.2 there), so the front-left corner
+// rises to cfuji_bump_top as a box of the base's own, from the board's edge (+ margin) to the left wall. Its back is an
+// arc about the hinge axis (like the lid/base front seam), placed just behind where the lid's slope crosses the bump's
+// top, and the lid is cut away outside the same arc (+ hinge_split_gap) -- so the lid swings clear of it. Not too far
+// behind: the slope is only `wall` thick vertically, and its underside must come down past the bump's top at the arc,
+// or a slot into the case opens between them (at 1.5 back it did: underside 43.7 over a 42.5 top; 0.7 back -> 41.6).
+cfuji_bump_x0  = cfuji_x_right - 2.5;
+cfuji_bump_top = cfuji_zp + cfuji_usb_zc + cfuji_usb_h/2 + 2.6;   // the USB opening + a 2.6 web
+cfuji_bump_y_top = main_front_y - (cfuji_bump_top - front_deck_h) / tan(ramp_ang) - 0.7;
+cfuji_bump_r = sqrt((cfuji_bump_y_top - hinge_ay)^2 + (cfuji_bump_top - hinge_az)^2);
+assert(!compact || rear_tower_h - wall - (cfuji_bump_y_top - main_break1_y) * (rear_tower_h - front_deck_h) / (main_break2_y - main_break1_y)
+                   < cfuji_bump_top - 0.5, "compact: the lid's slope underside at the bump's arc is above the bump's top -- a slot opens");
+module cfuji_bump_zone(grow = 0) {
+    difference() {
+        translate([cfuji_bump_x0 - grow, -500, -500]) cube([1000, 1000, 1000]);
+        hinge_front_arc(cfuji_bump_r - grow);
+    }
+}
+module cfuji_bump() {
+    intersection() {
+        difference() {
+            solid_from_footprint(case_margin, parting_h - 0.01, cfuji_bump_top, rear = rear_margin);
+            solid_from_footprint(case_margin - wall, parting_h - 1, cfuji_bump_top - wall, rear = rear_margin - wall);
+        }
+        cfuji_bump_zone();
+    }
+}
+module cfuji_posts() {
+    for (h = fuji_holes) if (cfuji_post_on(h)) {
+        p = cfuji_pt(h[0], h[1]);
+        translate([p[0], p[1], 1]) cylinder(d = cfuji_post_d, h = cfuji_zp - 1);
+        // ribs to the nearest wall, under the board: the strip posts to the left wall, the front posts to the front wall
+        if (h[1] < 30) translate([p[0], p[1] - cfuji_rib_w/2, 1]) cube([board_w + case_margin - wall + 0.5 - p[0], cfuji_rib_w, cfuji_rib_top - 1]);
+        if (h[0] > 40) translate([p[0] - cfuji_rib_w/2, p[1], 1]) cube([cfuji_rib_w, main_front_y - wall + 0.5 - p[1], cfuji_rib_top - 1]);
+    }
+}
+module cfuji_post_pilots() {
+    for (h = fuji_holes) if (cfuji_post_on(h)) {
+        p = cfuji_pt(h[0], h[1]);
+        translate([p[0], p[1], cfuji_zp - cfuji_post_pilot_depth]) cylinder(d = m3_pilot_d, h = cfuji_post_pilot_depth + 1, $fn = 24);
+    }
+}
+// Front openings, as the tray's: button plungers, the LEDs' windows above them, microSD -- plus the DevKit's micro-USB.
+module cfuji_span(by0, by1, z0, z1) {   // a front-wall opening over a board by-span, heights above the PCB underside
+    translate([cfuji_xa - by1, main_front_y - wall - 1, cfuji_zp + z0]) cube([by1 - by0, wall + 2, z1 - z0]);
+}
+module cfuji_front_cuts() {
+    for (b = fuji_btns) {
+        cfuji_span(b[0] - 0.3, b[1] + 0.3, fuji_btn_z[0] - 0.3, fuji_btn_z[1] + 0.3);
+        cfuji_span(b[0] - 0.3, b[1] + 0.3, fuji_btn_z[1] + 1.1, fuji_led_z1 + 0.6);
+    }
+    cfuji_span(fuji_sd_y[0] - 0.4, fuji_sd_y[1] + 0.4, fuji_sd_z[0] - 0.5, fuji_sd_z[1] + 0.5);
+    x = cfuji_xa - cfuji_usb_by;  z = cfuji_zp + cfuji_usb_zc;
+    rounded_rect_prism_y(x - cfuji_usb_w/2, x + cfuji_usb_w/2, z - cfuji_usb_h/2, z + cfuji_usb_h/2,
+                         main_front_y - wall - 1, main_front_y + 1, 1.5);
+}
+// OLED (the tray's GME12864-11, 27.5 x 27.8): standing on the floor right behind the front wall, just right of the
+// FujiNet board -- in front of both motherboards, and low enough (top z ~31) to stay under the lid's slope and the
+// 32.2 front line, so it needs no bump. Its window crosses the lid/base seam, so the lid gets it too (cfuji_lid_cut).
+// x: the keyboard-dock magnet pad at x 220 (main_magnet_x, it has to match the keyboard's) is right behind the wall
+// between the FujiNet and where the OLED would naturally go, so the OLED stands just right of that pad.
+coled_x1 = main_magnet_x[2] - magnet_pad_d/2 - 1.2 - oled_clr - 0.4;   // the module's edge toward the FujiNet
+coled_x0 = coled_x1 - oled_pcb[0];
+coled_glass_y = main_front_y - wall - 0.2;   // glass face, just behind the wall
+coled_z0 = new_floor_t + 1.0;                 // module bottom
+coled_pocket_gap = 0.3;                       // the pocket's walls stop this far short of the lid's share of the front wall
+function coled_va_z() = coled_z0 + oled_pcb[1] - oled_va_top - oled_va[1];
+assert(!compact || compact_left_screw_x + top_boss_d/2 + 0.5 < coled_x0 - oled_clr - 1.2, "compact front-left screw boss runs into the OLED pocket");
+module coled_pocket() {
+    ox0 = coled_x0 - oled_clr;  ox1 = coled_x1 + oled_clr;
+    oy0 = coled_glass_y - oled_t - oled_clr;   // the module's back face
+    wz1 = coled_z0 + oled_pcb[1] - oled_header_dn - 2.5;   // back wall top: under the header's plastic
+    yf = main_front_y - wall - coled_pocket_gap;
+    for (x = [ox0 - 1.2, ox1]) translate([x, oy0 - 1.4, 1]) cube([1.2, yf - (oy0 - 1.4), coled_z0 + oled_pcb[1] - 2 - 1]);
+    translate([ox0 - 1.2, oy0 - 1.4, 1]) cube([ox1 - ox0 + 2.4, 1.4, wz1 - 1]);
+}
+module coled_window() {
+    xc = (coled_x0 + coled_x1) / 2;
+    f = 1.5;   // flared toward the outside, so the wall doesn't shade the edges
+    hull() {
+        translate([xc - oled_va[0]/2 - oled_win_m, coled_glass_y - 0.01, coled_va_z() - oled_win_m])
+            cube([oled_va[0] + 2*oled_win_m, 0.02, oled_va[1] + 2*oled_win_m]);
+        translate([xc - oled_va[0]/2 - oled_win_m - f, main_front_y + 1, coled_va_z() - oled_win_m - f])
+            cube([oled_va[0] + 2*oled_win_m + 2*f, 0.02, oled_va[1] + 2*oled_win_m + 2*f]);
+    }
+}
+module cfuji_lid_cut() {
+    cfuji_bump_zone(hinge_split_gap);
+    coled_window();
+}
+// RGBTOHDMI, rear-left: the Pi Zero (+ CPLD hat) on four standoffs from the floor, its port edge along the left wall,
+// ports out through the base's side wall; SD end toward the back. Between the USB-C board's bosses (rear wall, y < ~20.5)
+// and the CoCo 3's tab (from y 87.4, x 238.3 up -- the hat stands taller than the tab's underside).
+cpi_xw = board_w + case_margin - wall - rpi_wall_gap;   // the board's port edge
+cpi_y0 = 21.5;
+cpi_z0 = new_floor_t + rpi_standoff_h;                  // board underside
+function cpi_pt(a, i) = [cpi_xw - i, cpi_y0 + a];       // [along from the SD end, in from the port edge] -> case
+module cpi_mounts() {
+    for (h = rpi_holes) { p = cpi_pt(h[0], h[1]); translate([p[0], p[1], 1]) cylinder(d = rpi_standoff_d, h = cpi_z0 - 1); }
+}
+module cpi_cutouts() {
+    xi = board_w + case_margin - wall - 1;
+    for (p = rpi_ports) {
+        y = cpi_y0 + p[0];  z = cpi_z0 + rpi_port_zc;  r = 2;
+        hull() for (yy = [y - p[1]/2 + r, y + p[1]/2 - r], zz = [z - p[2]/2 + r, z + p[2]/2 - r])
+            translate([xi, yy, zz]) rotate([0, 90, 0]) cylinder(r = r, h = wall + 2);
+    }
+    for (h = rpi_holes) { p = cpi_pt(h[0], h[1]); translate([p[0], p[1], cpi_z0 - 6]) cylinder(d = m25_pilot_d, h = 6.1, $fn = 24); }
+}
+// DV I/O, rear (compact_video "dvio" / "both"): the CoCo DV I/O panel's openings (the same template as the hinged
+// video_module_dvio -- buttons, HDMI, RCA, two screw holes) in the base's rear wall UNDER the joystick jacks, turned 180
+// degrees in the wall's plane (the board mounts upside down, for its cable). Everything has to stay under the motherboard:
+// floor top new_floor_t, board underside standoff_height with the DIN jacks' solder tails (~2.4) under it. The template's
+// screw line (ty 44) sits at cdvio_zc; the openings then run z cdvio_zc - 8 (button bottoms) .. + 8.5 (HDMI's flat edge).
+// Only the panel template is known -- the board's own size isn't, so check its fit under the motherboard.
+cdvio_on = compact && compact_video != "rgbtohdmi";
+cpi_on   = !compact || compact_video != "dvio";
+function cdvio_conn_x(r) = [for (c = board_connectors) if (c[0] == r) c[1]][0];
+// Kept clear of the base halves' rear seam lug (X main_split_x +- main_seam_lug_l, z 1..15) by 1mm.
+// CoCo 3: just left of that lug, toward the cart side as far as it goes (user: "more to the right" -- seen from the
+// front; was centred between the joysticks at 202.1) -> 182.5, under JK2/JK3. Ziggy: its joysticks are right over the
+// lug, so just right of it instead, under JK1.
+cdvio_cx_js = (cdvio_conn_x("JK1") + cdvio_conn_x("JK2")) / 2;
+cdvio_lug_clear = main_seam_lug_l + dvio_tw/2 + 1;
+cdvio_cx = is_ziggy ? (abs(cdvio_cx_js - main_split_x) < cdvio_lug_clear ? main_split_x - cdvio_lug_clear : cdvio_cx_js)
+                    : main_split_x + cdvio_lug_clear;
+cdvio_zc = 11.5;
+assert(!cdvio_on || (cdvio_zc - 8 >= new_floor_t + 1 && cdvio_zc + 8.5 <= standoff_height - 0.2),
+       "compact DV I/O: the panel's openings don't fit between the floor and the motherboard");
+assert(!cdvio_on || cdvio_zc + dvio_boss_d/2 <= standoff_height - 2.6,
+       "compact DV I/O: the screw bosses reach the motherboard's solder tails");
+// The rear support ribs behind the panel (CoCo 3: SW1/JK1 and JK2/JK3) would run straight through the board's jacks:
+// their floor part goes, leaving the 1.6 step at the board's edge (and the brace up the wall above it).
+function cdvio_rib_off(x) = cdvio_on && abs(x - cdvio_cx) < dvio_tw/2 + rear_rib_w/2 + 1;
+module cdvio_flip_2d() { translate([dvio_tw/2, 44]) rotate(180) translate([-dvio_tw/2, -44]) children(); }
+module cdvio_cutouts() {
+    translate([cdvio_cx - dvio_tw/2, -rear_margin + wall + 1, cdvio_zc - 44]) rotate([90, 0, 0])
+        linear_extrude(height = wall + 2) cdvio_flip_2d() dvio_features_2d();
+    for (tx = [4, 57])   // pilots, stopping 1mm short of the outside face (the flip swaps the two, same pair)
+        translate([cdvio_cx - dvio_tw/2 + tx, -rear_margin + 1.0, cdvio_zc]) rotate([-90, 0, 0])
+            cylinder(d = m3_pilot_d, h = (wall - 1.0) + dvio_boss_h + 1, $fn = 32);
+}
+module cdvio_bosses() {   // teardrops pointing at the floor: the base prints floor-down, these stick out of a vertical wall
+    for (tx = [4, 57])
+        translate([cdvio_cx - dvio_tw/2 + tx, -rear_margin + wall - 0.5, cdvio_zc]) rotate([-90, 0, 0]) hull() {
+            cylinder(d = dvio_boss_d, h = dvio_boss_h + 0.5, $fn = 48);
+            translate([0, 1.5*dvio_boss_d/2, 0]) cylinder(d = 0.2, h = dvio_boss_h + 0.5);
+        }
+}
+module compact_base_add() { cfuji_posts(); cfuji_bump(); coled_pocket(); if (cpi_on) cpi_mounts(); if (cdvio_on) cdvio_bosses(); }
+module compact_base_cut() { cfuji_post_pilots(); cfuji_front_cuts(); coled_window(); if (cpi_on) cpi_cutouts(); if (cdvio_on) cdvio_cutouts(); }
+// what must stay clear, for fit checks (case frame)
+module cpi_envelope() { translate([cpi_xw - rpi_d, cpi_y0, cpi_z0]) cube([rpi_d, rpi_w, 18]); }   // Pi + hat
+module coled_model() { translate([coled_x0, coled_glass_y - oled_t, coled_z0]) cube([oled_pcb[0], oled_t, oled_pcb[1]]); }
+module cfuji_devkit_model() {   // the DevKit (with its module) and its USB receptacle, as boxes
+    x = cfuji_xa - cfuji_usb_by;
+    translate([x - 13.95, cfuji_y0 + 86.35 - 55.3, cfuji_zp + fuji_pcb_t + 6.5]) cube([27.9, 55.3, 1.6 + 3.2]);
+    translate([x - 4, cfuji_y0 + 86.35 - 5, cfuji_zp + cfuji_usb_zc - 1.3]) cube([8, 5.8, 2.6]);
+}
+
+// ============================================================================
 // PART SELECTOR
 // ============================================================================
 // Set to one of:
@@ -5074,6 +6013,11 @@ assert(tray_d <= floppy_d, "tray deeper than the bay's drive depth");
 //   "keyboard_bottom_whole"
 //   "keyboard_magnet_plugs"  -- 4 small plugs, glued into the underside magnet slots
 //   "keyboard_faceplate"     -- plate with USB/LED/button openings for the KEYBOARD's back wall (press-fit/snap)
+//   "main_top_ramp_whole"    -- hinged builds only: the solid wedge bolted to the lid's flat front (_left / _right: split at
+//                               main_split_x like the lid). Print face down, as exported.
+//   "video_module_rgbtohdmi" / "video_module_dvio" / "video_module_blank" -- hinged builds only: the bolt-in video option for
+//                               the back plate's window (blank: a plain cover). Print as exported.
+//   "de9_plug"               -- friction-fit dust plug for the hinged main_faceplate's DE-9 pocket (either motherboard)
 //   "main_faceplate"         -- taller version of the same plate for the MAIN bottom's front wall (screwed, no thin wall sliver above it);
 //                               with main_hinged it's taller still, filling the front band's gap above its window (hinged-stls/)
 //   "keyboard_bridge_plate"  -- stepped plate joining keyboard and main bottom for the permanently-attached build
@@ -5084,9 +6028,11 @@ assert(tray_d <= floppy_d, "tray deeper than the bay's drive depth");
 //   "bezel_fit_oem" / "bezel_fit_artemis" -- the bezel sitting in the keyboard shell, for looking at
 //   "usbc_clip"            -- clip plate for the 16.2 x 10.6 USB-C power board, screws onto the rear-left bosses
 //   "fujinet_tray"         -- 3.5"-bay tray for the CoCo FujiNet board + a 0.91" OLED ("fujinet_tray_fit" shows the board in it)
+//   compact = true (with main_hinged = true, one_piece_bottom = false): main_bottom_* / main_top_* are the compact case
+//                             (no drive bays, FujiNet + OLED in the base's front-left, Pi Zero at the rear-left) -> compact-stls/
 //   "bottom_one_piece"     -- main bottom + keyboard shell as one part (needs one_piece_bottom = true; ~334 x 341)
 //                             -> print main_top_* with one_piece_bottom = true as well (its skirt is 5mm taller)
-part = "fujinet_tray";
+part = "bottom_one_piece";
 
 // exploded gap between the bottom tray and top shell in "preview" only, so
 // the parting line and connector notches are visible; they sit flush (no
@@ -5143,6 +6089,7 @@ if (part == "preview") {
     color("Orange")
         translate([0, 0, preview_explode_z])
             main_pizero_hdmi_mount(); // reference only -- see main_case_top()'s own comment
+    if (video_mod) color("Orange") { if (rgbtohdmi) video_module_rgbtohdmi(); else video_module_dvio(); }
     orientation_labels();
     color("DimGray")
         translate([0, kb_preview_gap, 0])
@@ -5171,6 +6118,21 @@ if (part == "preview") {
     kb_faceplate();
 } else if (part == "main_faceplate") {
     main_faceplate();
+} else if (part == "main_top_ramp_whole") {
+    main_top_ramp();
+} else if (part == "main_top_ramp_left") {
+    main_top_ramp(-1);
+} else if (part == "main_top_ramp_right") {
+    main_top_ramp(1);
+} else if (part == "video_module_rgbtohdmi" || part == "video_module_dvio" || part == "video_module_blank") {
+    assert(video_mod, "video modules need main_hinged = true and video_modular = true");
+    translate([-video_frame_x0, rear_margin, -video_frame_z0]) {   // frame bottom on the bed, as modelled
+        if (part == "video_module_rgbtohdmi") video_module_rgbtohdmi();
+        else if (part == "video_module_dvio") video_module_dvio();
+        else video_module_blank();
+    }
+} else if (part == "de9_plug") {
+    main_fp_de9_plug();
 } else if (part == "keyboard_bridge_plate") {
     kb_bridge_plate();
 } else if (part == "keyboard_main_keys") {

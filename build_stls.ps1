@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 # Copyright (c) 2026 Bill Athing
 #
-# Rebuilds the STLs in stl\ and hinged-stls\ from the OpenSCAD sources, as listed in stl_parts.txt.
+# Rebuilds the STLs in stl\, hinged-stls\ etc. from the OpenSCAD sources, as listed in stl_parts.txt.
 # Needs an OpenSCAD development snapshot ("nightly", 2024 or later) for the fast Manifold backend --
 # the 2021.01 stable release doesn't have it and would take hours, if it finished at all.
 #
@@ -56,7 +56,7 @@ function Start-Part($f) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $tmp = Join-Path $dir ".$name.tmp.stl"
     $argStr = "--backend=manifold -D `"part=\`"$part\`"`""
-    foreach ($d in $f | Select-Object -Skip 4) { $argStr += " -D `"$d`"" }
+    foreach ($d in $f | Select-Object -Skip 4) { $argStr += " -D `"$($d -replace '"', '\"')`"" }   # string overrides, e.g. motherboard="..."
     $argStr += " -o `"$tmp`" `"$scad`""
     $log = [IO.Path]::GetTempFileName()
     $p = Start-Process -FilePath $openscad -ArgumentList $argStr -NoNewWindow -PassThru `

@@ -3,7 +3,8 @@
 #   <output folder>  <output file name>  <.scad file>  <part>  [name=value OpenSCAD overrides...]
 #
 # <part> is the value of the file's `part` selector (see its PART SELECTOR block). Overrides are OpenSCAD
-# expressions passed with -D, so they must not contain spaces. Lines starting with # are ignored.
+# expressions passed with -D, so they must not contain spaces (strings in double quotes are fine: motherboard="26-313xA").
+# Lines starting with # are ignored.
 
 # ---- stl/ : the default (v1.0) case -- two-piece main case, detachable keyboard ----
 stl  main_bottom_left       coco3_case.scad  main_bottom_left
@@ -43,6 +44,53 @@ hinged-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  main_hinged=
 hinged-stls  main_top_left      coco3_case.scad  main_top_left      main_hinged=true
 hinged-stls  main_top_right     coco3_case.scad  main_top_right     main_hinged=true
 hinged-stls  main_top_whole     coco3_case.scad  main_top_whole     main_hinged=true
-hinged-stls  main_faceplate     coco3_case.scad  main_faceplate     main_hinged=true
+hinged-stls  de9_plug           coco3_case.scad  de9_plug           main_hinged=true
 hinged-stls  bottom_one_piece   coco3_case.scad  bottom_one_piece   main_hinged=true  one_piece_bottom=true
 hinged-stls  main_top_whole_1p  coco3_case.scad  main_top_whole     main_hinged=true  one_piece_bottom=true
+# the lid's angled front, a separate part in hinged builds (same for both motherboards)
+hinged-stls  main_top_ramp_whole     coco3_case.scad  main_top_ramp_whole  main_hinged=true  one_piece_bottom=false
+hinged-stls  main_top_ramp_left      coco3_case.scad  main_top_ramp_left   main_hinged=true  one_piece_bottom=false
+hinged-stls  main_top_ramp_right     coco3_case.scad  main_top_ramp_right  main_hinged=true  one_piece_bottom=false
+hinged-stls  main_top_ramp_whole_1p  coco3_case.scad  main_top_ramp_whole  main_hinged=true  one_piece_bottom=true
+# the bolt-in video options for the back plate's window (same for both motherboards and both bottoms)
+hinged-stls  video_module_rgbtohdmi  coco3_case.scad  video_module_rgbtohdmi  main_hinged=true  one_piece_bottom=false
+hinged-stls  video_module_dvio       coco3_case.scad  video_module_dvio       main_hinged=true  one_piece_bottom=false
+hinged-stls  video_module_blank      coco3_case.scad  video_module_blank      main_hinged=true  one_piece_bottom=false
+
+# ---- ziggy-stls/ : CoCo 2 "Ziggy" (26-313xA) motherboard -- main case parts only, the rest is shared with stl/ ----
+# (main_faceplate is shared too: it only depends on the front wall, which is the same for every board)
+ziggy-stls  main_bottom_left   coco3_case.scad  main_bottom_left   motherboard="26-313xA"
+ziggy-stls  main_bottom_right  coco3_case.scad  main_bottom_right  motherboard="26-313xA"
+ziggy-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  motherboard="26-313xA"
+ziggy-stls  main_top_left      coco3_case.scad  main_top_left      motherboard="26-313xA"
+ziggy-stls  main_top_right     coco3_case.scad  main_top_right     motherboard="26-313xA"
+ziggy-stls  main_top_whole     coco3_case.scad  main_top_whole     motherboard="26-313xA"
+ziggy-stls  bottom_one_piece   coco3_case.scad  bottom_one_piece   motherboard="26-313xA"  one_piece_bottom=true
+ziggy-stls  main_top_whole_1p  coco3_case.scad  main_top_whole     motherboard="26-313xA"  one_piece_bottom=true
+
+# ---- ziggy-hinged-stls/ : Ziggy, hinged lid -- as hinged-stls/, everything else from stl/ ----
+ziggy-hinged-stls  main_bottom_left   coco3_case.scad  main_bottom_left   motherboard="26-313xA"  main_hinged=true
+ziggy-hinged-stls  main_bottom_right  coco3_case.scad  main_bottom_right  motherboard="26-313xA"  main_hinged=true
+ziggy-hinged-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  motherboard="26-313xA"  main_hinged=true
+ziggy-hinged-stls  main_top_left      coco3_case.scad  main_top_left      motherboard="26-313xA"  main_hinged=true
+ziggy-hinged-stls  main_top_right     coco3_case.scad  main_top_right     motherboard="26-313xA"  main_hinged=true
+ziggy-hinged-stls  main_top_whole     coco3_case.scad  main_top_whole     motherboard="26-313xA"  main_hinged=true
+ziggy-hinged-stls  bottom_one_piece   coco3_case.scad  bottom_one_piece   motherboard="26-313xA"  main_hinged=true  one_piece_bottom=true
+ziggy-hinged-stls  main_top_whole_1p  coco3_case.scad  main_top_whole     motherboard="26-313xA"  main_hinged=true  one_piece_bottom=true
+
+# ---- compact-stls/ : compact case (CoCo 3) -- no drive bays, ~53.5mm tall hinged lid, FujiNet PCB + OLED in the base's
+#      front-left corner, RGBtoHDMI Pi Zero on the floor at the rear-left. Main case only; the keyboard etc. come from stl/ ----
+compact-stls  main_bottom_left   coco3_case.scad  main_bottom_left   main_hinged=true  compact=true  one_piece_bottom=false
+compact-stls  main_bottom_right  coco3_case.scad  main_bottom_right  main_hinged=true  compact=true  one_piece_bottom=false
+compact-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  main_hinged=true  compact=true  one_piece_bottom=false
+compact-stls  main_top_left      coco3_case.scad  main_top_left      main_hinged=true  compact=true  one_piece_bottom=false
+compact-stls  main_top_right     coco3_case.scad  main_top_right     main_hinged=true  compact=true  one_piece_bottom=false
+compact-stls  main_top_whole     coco3_case.scad  main_top_whole     main_hinged=true  compact=true  one_piece_bottom=false
+
+# ---- ziggy-compact-stls/ : the compact case for the Ziggy ----
+ziggy-compact-stls  main_bottom_left   coco3_case.scad  main_bottom_left   motherboard="26-313xA"  main_hinged=true  compact=true  one_piece_bottom=false
+ziggy-compact-stls  main_bottom_right  coco3_case.scad  main_bottom_right  motherboard="26-313xA"  main_hinged=true  compact=true  one_piece_bottom=false
+ziggy-compact-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  motherboard="26-313xA"  main_hinged=true  compact=true  one_piece_bottom=false
+ziggy-compact-stls  main_top_left      coco3_case.scad  main_top_left      motherboard="26-313xA"  main_hinged=true  compact=true  one_piece_bottom=false
+ziggy-compact-stls  main_top_right     coco3_case.scad  main_top_right     motherboard="26-313xA"  main_hinged=true  compact=true  one_piece_bottom=false
+ziggy-compact-stls  main_top_whole     coco3_case.scad  main_top_whole     motherboard="26-313xA"  main_hinged=true  compact=true  one_piece_bottom=false
