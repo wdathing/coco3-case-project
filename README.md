@@ -34,8 +34,7 @@ insides and rear panel change between them.
 
 ## Gallery
 
-Rendered from the OpenSCAD source, with the Artemis v3 bezel in the keyboard shell. The orange part is the bolt-in
-RGBtoHDMI video module.
+Rendered from the OpenSCAD source. The orange part is the bolt-in RGBtoHDMI video module.
 
 **Hinged lid**
 
@@ -48,6 +47,12 @@ RGBtoHDMI video module.
 | Front | Rear | Lid open |
 |---|---|---|
 | ![Compact case, front](docs/compact_front.png) | ![Compact case, rear ports](docs/compact_rear.png) | ![Compact case with the lid open](docs/compact_open.png) |
+
+**Detached keyboard** (shared by every case; shown with the Artemis v3 bezel)
+
+| Front | Back |
+|---|---|
+| ![Keyboard shell with the Artemis v3 bezel](docs/keyboard_front.png) | ![Keyboard shell, back wall with the built-in faceplate openings](docs/keyboard_rear.png) |
 
 ## Which files to print
 
