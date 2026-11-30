@@ -54,6 +54,13 @@ Rendered from the OpenSCAD source. The orange part is the bolt-in RGBtoHDMI vide
 |---|---|
 | ![Keyboard shell with the Artemis v3 bezel](docs/gallery/keyboard-front.png) | ![Keyboard shell, back wall with the built-in faceplate openings](docs/gallery/keyboard-rear.png) |
 
+**Accessories** (hinged and compact cases; in `hinged-stls/`)
+
+| Video cover | RGBtoHDMI module | DV I/O module | DE-9 dust plug |
+|---|---|---|---|
+| ![video_module_blank: plain cover for the back plate's video window](docs/gallery/video-module-blank.png) | ![video_module_rgbtohdmi: Raspberry Pi Zero shelf, seen from inside](docs/gallery/video-module-rgbtohdmi.png) | ![video_module_dvio: CoCo DV I/O panel](docs/gallery/video-module-dvio.png) | ![de9_plug: friction-fit dust plug for the DE-9 pocket](docs/gallery/de9-plug.png) |
+| `video_module_blank` | `video_module_rgbtohdmi` | `video_module_dvio` | `de9_plug` |
+
 ## Which files to print
 
 Ready-to-print STLs are in [`stl/`](stl) (the standard case) and [`hinged-stls/`](hinged-stls) (hinged-lid
