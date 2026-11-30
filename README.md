@@ -40,19 +40,19 @@ Rendered from the OpenSCAD source. The orange part is the bolt-in RGBtoHDMI vide
 
 | Front | Rear | Lid open |
 |---|---|---|
-| ![Hinged case, front](docs/hinged_front.png) | ![Hinged case, rear ports](docs/hinged_rear.png) | ![Hinged case with the lid open](docs/hinged_open.png) |
+| ![Hinged case, front](docs/gallery/hinged-front.png) | ![Hinged case, rear ports](docs/gallery/hinged-rear.png) | ![Hinged case with the lid open](docs/gallery/hinged-open.png) |
 
 **Compact**
 
 | Front | Rear | Lid open |
 |---|---|---|
-| ![Compact case, front](docs/compact_front.png) | ![Compact case, rear ports](docs/compact_rear.png) | ![Compact case with the lid open](docs/compact_open.png) |
+| ![Compact case, front](docs/gallery/compact-front.png) | ![Compact case, rear ports](docs/gallery/compact-rear.png) | ![Compact case with the lid open](docs/gallery/compact-open.png) |
 
 **Detached keyboard** (shared by every case; shown with the Artemis v3 bezel)
 
 | Front | Back |
 |---|---|
-| ![Keyboard shell with the Artemis v3 bezel](docs/keyboard_front.png) | ![Keyboard shell, back wall with the built-in faceplate openings](docs/keyboard_rear.png) |
+| ![Keyboard shell with the Artemis v3 bezel](docs/gallery/keyboard-front.png) | ![Keyboard shell, back wall with the built-in faceplate openings](docs/gallery/keyboard-rear.png) |
 
 ## Which files to print
 
