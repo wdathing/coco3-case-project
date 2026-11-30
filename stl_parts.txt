@@ -7,29 +7,29 @@
 # Lines starting with # are ignored.
 
 # ---- stl/ : the default (v1.0) case -- two-piece main case, detachable keyboard ----
-stl  main_bottom_left       coco3_case.scad  main_bottom_left
-stl  main_bottom_right      coco3_case.scad  main_bottom_right
-stl  main_bottom_whole      coco3_case.scad  main_bottom_whole
-stl  main_top_left          coco3_case.scad  main_top_left
-stl  main_top_right         coco3_case.scad  main_top_right
-stl  main_top_whole         coco3_case.scad  main_top_whole
-stl  main_faceplate         coco3_case.scad  main_faceplate
-stl  keyboard_bottom_left   coco3_case.scad  keyboard_bottom_left
-stl  keyboard_bottom_right  coco3_case.scad  keyboard_bottom_right
-stl  keyboard_bottom_whole  coco3_case.scad  keyboard_bottom_whole
-stl  keyboard_faceplate     coco3_case.scad  keyboard_faceplate
-stl  keyboard_magnet_plugs  coco3_case.scad  keyboard_magnet_plugs
-stl  keyboard_joiner_keys   coco3_case.scad  keyboard_joiner_keys
-stl  keyboard_main_keys     coco3_case.scad  keyboard_main_keys
-stl  keyboard_bridge_plate  coco3_case.scad  keyboard_bridge_plate
-stl  bezel_oem_whole        coco3_case.scad  bezel_oem_whole
-stl  bezel_oem_left         coco3_case.scad  bezel_oem_left
-stl  bezel_oem_right        coco3_case.scad  bezel_oem_right
-stl  bezel_artemis_whole    coco3_case.scad  bezel_artemis_whole
-stl  bezel_artemis_left     coco3_case.scad  bezel_artemis_left
-stl  bezel_artemis_right    coco3_case.scad  bezel_artemis_right
-stl  usbc_clip              coco3_case.scad  usbc_clip
-stl  fujinet_tray           coco3_case.scad  fujinet_tray
+stl  main_bottom_left       coco3_case.scad  main_bottom_left  one_piece_bottom=false
+stl  main_bottom_right      coco3_case.scad  main_bottom_right  one_piece_bottom=false
+stl  main_bottom_whole      coco3_case.scad  main_bottom_whole  one_piece_bottom=false
+stl  main_top_left          coco3_case.scad  main_top_left  one_piece_bottom=false
+stl  main_top_right         coco3_case.scad  main_top_right  one_piece_bottom=false
+stl  main_top_whole         coco3_case.scad  main_top_whole  one_piece_bottom=false
+stl  main_faceplate         coco3_case.scad  main_faceplate  one_piece_bottom=false
+stl  keyboard_bottom_left   coco3_case.scad  keyboard_bottom_left  one_piece_bottom=false
+stl  keyboard_bottom_right  coco3_case.scad  keyboard_bottom_right  one_piece_bottom=false
+stl  keyboard_bottom_whole  coco3_case.scad  keyboard_bottom_whole  one_piece_bottom=false
+stl  keyboard_faceplate     coco3_case.scad  keyboard_faceplate  one_piece_bottom=false
+stl  keyboard_magnet_plugs  coco3_case.scad  keyboard_magnet_plugs  one_piece_bottom=false
+stl  keyboard_joiner_keys   coco3_case.scad  keyboard_joiner_keys  one_piece_bottom=false
+stl  keyboard_main_keys     coco3_case.scad  keyboard_main_keys  one_piece_bottom=false
+stl  keyboard_bridge_plate  coco3_case.scad  keyboard_bridge_plate  one_piece_bottom=false
+stl  bezel_oem_whole        coco3_case.scad  bezel_oem_whole  one_piece_bottom=false
+stl  bezel_oem_left         coco3_case.scad  bezel_oem_left  one_piece_bottom=false
+stl  bezel_oem_right        coco3_case.scad  bezel_oem_right  one_piece_bottom=false
+stl  bezel_artemis_whole    coco3_case.scad  bezel_artemis_whole  one_piece_bottom=false
+stl  bezel_artemis_left     coco3_case.scad  bezel_artemis_left  one_piece_bottom=false
+stl  bezel_artemis_right    coco3_case.scad  bezel_artemis_right  one_piece_bottom=false
+stl  usbc_clip              coco3_case.scad  usbc_clip  one_piece_bottom=false
+stl  fujinet_tray           coco3_case.scad  fujinet_tray  one_piece_bottom=false
 # one-piece bottom (big printers): its main top has a 5mm taller skirt, hence the _1p top
 stl  bottom_one_piece       coco3_case.scad  bottom_one_piece  one_piece_bottom=true
 stl  main_top_whole_1p      coco3_case.scad  main_top_whole    one_piece_bottom=true
@@ -38,13 +38,13 @@ stl  floppy_filler_clip     coco3_floppy_filler.scad  clip
 
 # ---- hinged-stls/ : hinged-lid build -- back plate fused to the bottom, lid hinges at the rear ----
 # Only the main case parts differ; everything else comes from stl/.
-hinged-stls  main_bottom_left   coco3_case.scad  main_bottom_left   main_hinged=true
-hinged-stls  main_bottom_right  coco3_case.scad  main_bottom_right  main_hinged=true
-hinged-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  main_hinged=true
-hinged-stls  main_top_left      coco3_case.scad  main_top_left      main_hinged=true
-hinged-stls  main_top_right     coco3_case.scad  main_top_right     main_hinged=true
-hinged-stls  main_top_whole     coco3_case.scad  main_top_whole     main_hinged=true
-hinged-stls  de9_plug           coco3_case.scad  de9_plug           main_hinged=true
+hinged-stls  main_bottom_left   coco3_case.scad  main_bottom_left   main_hinged=true  one_piece_bottom=false
+hinged-stls  main_bottom_right  coco3_case.scad  main_bottom_right  main_hinged=true  one_piece_bottom=false
+hinged-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  main_hinged=true  one_piece_bottom=false
+hinged-stls  main_top_left      coco3_case.scad  main_top_left      main_hinged=true  one_piece_bottom=false
+hinged-stls  main_top_right     coco3_case.scad  main_top_right     main_hinged=true  one_piece_bottom=false
+hinged-stls  main_top_whole     coco3_case.scad  main_top_whole     main_hinged=true  one_piece_bottom=false
+hinged-stls  de9_plug           coco3_case.scad  de9_plug           main_hinged=true  one_piece_bottom=false
 hinged-stls  bottom_one_piece   coco3_case.scad  bottom_one_piece   main_hinged=true  one_piece_bottom=true
 hinged-stls  main_top_whole_1p  coco3_case.scad  main_top_whole     main_hinged=true  one_piece_bottom=true
 # the lid's angled front, a separate part in hinged builds (same for both motherboards)
@@ -59,22 +59,22 @@ hinged-stls  video_module_blank      coco3_case.scad  video_module_blank      ma
 
 # ---- ziggy-stls/ : CoCo 2 "Ziggy" (26-313xA) motherboard -- main case parts only, the rest is shared with stl/ ----
 # (main_faceplate is shared too: it only depends on the front wall, which is the same for every board)
-ziggy-stls  main_bottom_left   coco3_case.scad  main_bottom_left   motherboard="26-313xA"
-ziggy-stls  main_bottom_right  coco3_case.scad  main_bottom_right  motherboard="26-313xA"
-ziggy-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  motherboard="26-313xA"
-ziggy-stls  main_top_left      coco3_case.scad  main_top_left      motherboard="26-313xA"
-ziggy-stls  main_top_right     coco3_case.scad  main_top_right     motherboard="26-313xA"
-ziggy-stls  main_top_whole     coco3_case.scad  main_top_whole     motherboard="26-313xA"
+ziggy-stls  main_bottom_left   coco3_case.scad  main_bottom_left   motherboard="26-313xA"  one_piece_bottom=false
+ziggy-stls  main_bottom_right  coco3_case.scad  main_bottom_right  motherboard="26-313xA"  one_piece_bottom=false
+ziggy-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  motherboard="26-313xA"  one_piece_bottom=false
+ziggy-stls  main_top_left      coco3_case.scad  main_top_left      motherboard="26-313xA"  one_piece_bottom=false
+ziggy-stls  main_top_right     coco3_case.scad  main_top_right     motherboard="26-313xA"  one_piece_bottom=false
+ziggy-stls  main_top_whole     coco3_case.scad  main_top_whole     motherboard="26-313xA"  one_piece_bottom=false
 ziggy-stls  bottom_one_piece   coco3_case.scad  bottom_one_piece   motherboard="26-313xA"  one_piece_bottom=true
 ziggy-stls  main_top_whole_1p  coco3_case.scad  main_top_whole     motherboard="26-313xA"  one_piece_bottom=true
 
 # ---- ziggy-hinged-stls/ : Ziggy, hinged lid -- as hinged-stls/, everything else from stl/ ----
-ziggy-hinged-stls  main_bottom_left   coco3_case.scad  main_bottom_left   motherboard="26-313xA"  main_hinged=true
-ziggy-hinged-stls  main_bottom_right  coco3_case.scad  main_bottom_right  motherboard="26-313xA"  main_hinged=true
-ziggy-hinged-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  motherboard="26-313xA"  main_hinged=true
-ziggy-hinged-stls  main_top_left      coco3_case.scad  main_top_left      motherboard="26-313xA"  main_hinged=true
-ziggy-hinged-stls  main_top_right     coco3_case.scad  main_top_right     motherboard="26-313xA"  main_hinged=true
-ziggy-hinged-stls  main_top_whole     coco3_case.scad  main_top_whole     motherboard="26-313xA"  main_hinged=true
+ziggy-hinged-stls  main_bottom_left   coco3_case.scad  main_bottom_left   motherboard="26-313xA"  main_hinged=true  one_piece_bottom=false
+ziggy-hinged-stls  main_bottom_right  coco3_case.scad  main_bottom_right  motherboard="26-313xA"  main_hinged=true  one_piece_bottom=false
+ziggy-hinged-stls  main_bottom_whole  coco3_case.scad  main_bottom_whole  motherboard="26-313xA"  main_hinged=true  one_piece_bottom=false
+ziggy-hinged-stls  main_top_left      coco3_case.scad  main_top_left      motherboard="26-313xA"  main_hinged=true  one_piece_bottom=false
+ziggy-hinged-stls  main_top_right     coco3_case.scad  main_top_right     motherboard="26-313xA"  main_hinged=true  one_piece_bottom=false
+ziggy-hinged-stls  main_top_whole     coco3_case.scad  main_top_whole     motherboard="26-313xA"  main_hinged=true  one_piece_bottom=false
 ziggy-hinged-stls  bottom_one_piece   coco3_case.scad  bottom_one_piece   motherboard="26-313xA"  main_hinged=true  one_piece_bottom=true
 ziggy-hinged-stls  main_top_whole_1p  coco3_case.scad  main_top_whole     motherboard="26-313xA"  main_hinged=true  one_piece_bottom=true
 

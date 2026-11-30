@@ -30,6 +30,24 @@ insides and rear panel change between them.
     (~334 x 354 mm footprint).
   - **Hinged lid.** The rear wall becomes part of the bottom and the top swings up on a 3 mm rod for access to the
     drives and motherboard.
+  - **Compact.** A low hinged case with no drive bays; a CoCo FujiNet board and the video option live inside.
+
+## Gallery
+
+Rendered from the OpenSCAD source, with the Artemis v3 bezel in the keyboard shell. The orange part is the bolt-in
+RGBtoHDMI video module.
+
+**Hinged lid**
+
+| Front | Rear | Lid open |
+|---|---|---|
+| ![Hinged case, front](docs/hinged_front.png) | ![Hinged case, rear ports](docs/hinged_rear.png) | ![Hinged case with the lid open](docs/hinged_open.png) |
+
+**Compact**
+
+| Front | Rear | Lid open |
+|---|---|---|
+| ![Compact case, front](docs/compact_front.png) | ![Compact case, rear ports](docs/compact_rear.png) | ![Compact case with the lid open](docs/compact_open.png) |
 
 ## Which files to print
 
@@ -46,8 +64,11 @@ versions of the main case parts), both for the CoCo3 motherboard. Pick one row f
 
 Plus:
 
-- `main_faceplate` and `keyboard_faceplate`: the USB/LED/button plates for the main case front and the keyboard's
-  back wall.
+- `main_faceplate`: the USB/LED/button plate for the main case front (not needed for the two-piece hinged bottom,
+  which has it built in). The keyboard shell has its faceplate built into its back wall by default
+  (`kb_fp_merged = true`); set it to `false` to go back to the separate snap-in `keyboard_faceplate`. With it
+  built in, fit the controller board's rearmost screw before the board is boxed in: the window used to be the way
+  to reach it.
 - `keyboard_main_keys`: bow-tie keys that join the keyboard shell to the main bottom underneath.
 - `keyboard_magnet_plugs` (detachable keyboard) **or** `keyboard_bridge_plate` (permanently attached keyboard).
 - `usbc_clip`: holds the USB-C power board.
@@ -64,7 +85,8 @@ thread into its back, and the two front-corner screws come up through the base i
 The two-piece hinged bottom has the faceplate built into its front wall (no `main_faceplate`). For the joystick
 port, the Ziggy has a recessed panel-mount DE-9 in its right side wall; `de9_plug` (also in `hinged-stls/`) is an
 optional dust plug for that recess, printed standing as exported. The CoCo 3 instead has an opening in the front wall,
-right of the button, for the keyboard controller board's own right-angle DE-9 (J2).
+right of the button, for the keyboard controller board's own right-angle DE-9 (J2). The hinged and compact back plates
+have no CN3 (RGB) opening: video comes out through the video module instead.
 
 Built-in breakaway supports replace slicer supports in two places on the hinged parts, so leave slicer supports off there.
 - **The lid:** a comb of thin posts stands in each drive opening. Snap it out and file the small nubs before fitting the drives.
@@ -138,6 +160,7 @@ useful ones:
 | `part` | Which part to render. `"preview"` shows the case assembled; the full list is in the PART SELECTOR block at the end of the file. |
 | `keyboard_attached` | `false` = detachable keyboard (magnets), `true` = bolted on. |
 | `one_piece_bottom` | Fuse the main bottom and keyboard shell into one print. |
+| `kb_fp_merged` | Build the keyboard faceplate into the keyboard shell (default) instead of a separate snap-in plate. |
 | `main_hinged` | Hinged-lid build. |
 | `screw_mount_type` | `"self_tap"` or `"heat_set"`. |
 | `new_foot_height` | Height of your stick-on feet. The standoffs adjust to keep the cartridge slot at Multipak height. |

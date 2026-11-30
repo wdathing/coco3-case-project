@@ -459,6 +459,13 @@ fp_z1 = kbA_de9 ? 23 : 19;   // KEYBOARD window top only. 19 was set by the old 
                       // parting_h (21.85) tall, and fp_z1=19 left just a ~2.85mm sliver of wall above the window there, too thin to survive
                       // printing/handling. main_fp_z1 runs the window and plate all the way up to the parting line instead, removing that
                       // sliver entirely (the TOP shell's own front wall picks up right where the plate leaves off).
+// kb_fp_merged: the keyboard's faceplate is part of the keyboard bottom -- its wall just stays, with the USB / LED / button /
+// DE-9 openings cut straight through it, and no separate keyboard_faceplate. Off = the snap-in plate in its window. (The
+// window is how the board's rear mounting screw is reached with an angled driver; merged, it goes in before the board.)
+// The bridge plate (keyboard_attached) needs the window open, and the fused bottom_one_piece print keeps it open inside
+// its bay (kb_case_bottom(fp_fill = false) there); the separate keyboard_bottom_* parts follow this setting.
+kb_fp_merged = true;
+kb_fp_fused  = kb_fp_merged && !keyboard_attached;
 main_fp_z1 = parting_h;   // flush with the parting line -- no clearance gap left above it (0.3mm still showed as a visible sliver in F6)
 fp_t = 2.7;          // plate thickness
 fp_clr = 0.1;        // press-fit clearance per side -- tune on a test fit (FDM holes run small)
@@ -1799,9 +1806,10 @@ module main_connector_cutouts_top() {
     for (c = board_connectors) {
         refdes = c[0]; x_real = c[1]; y = c[2]; kind = c[5];
         x = rear_cut_x(c);
-        // compact: no CN3 (RGB) opening -- the video comes out through the RGBtoHDMI / DV I/O instead (user, 2026-11-28).
-        // Its entry stays in rear_cutouts_sorted, so the rib/brace positions derived from the gaps don't move.
-        if (kind == "rgb_din8" && compact) { }
+        // hinged (incl. compact): no CN3 (RGB) opening -- the video comes out through the RGBtoHDMI / DV I/O instead
+        // (user: compact 2026-11-28, every hinged build 2026-11-29). Its entry stays in rear_cutouts_sorted, so the
+        // rib/brace positions derived from the gaps don't move.
+        if (kind == "rgb_din8" && main_hinged) { }
         else if (kind == "din6" || kind == "din4" || kind == "din5" || kind == "rgb_din8")
             rim_notch_y(x, -rear_margin, 15.9, 20, notch_depth, arch = true);
         else if (kind == "rca")
@@ -5365,7 +5373,7 @@ module kb_split_pin_holes() {
         translate([kb_w/2 - 0.01, p[0], p[1]]) rotate([0,90,0]) cylinder(d = 5.4, h = 10);
 }
 
-module kb_case_bottom(joiners = true) {   // joiners = false for the one-piece print: no bow-tie pockets on the seam
+module kb_case_bottom(joiners = true, fp_fill = kb_fp_fused) {   // fp_fill: keep the faceplate window's wall (kb_fp_merged)   // joiners = false for the one-piece print: no bow-tie pockets on the seam
     difference() {
         union() {
             difference() {
@@ -5374,8 +5382,7 @@ module kb_case_bottom(joiners = true) {   // joiners = false for the one-piece p
                 kb_cable_bay();
                 kb_boardA_access();
                 kb_boardA_de9_access();
-                kb_plate_slot();
-                kb_plate_grooves();
+                if (!fp_fill) { kb_plate_slot(); kb_plate_grooves(); }
                 if (de9_enabled) kb_de9();
                 if (kb_join_magnets && lip_socket_tabs_enabled) kb_socket_pockets();
             }
@@ -5649,7 +5656,7 @@ module bottom_one_piece() {
     assert(one_piece_bottom, "part \"bottom_one_piece\" needs one_piece_bottom = true (it sets kb_feet so the undersides line up)");
     union() {
         main_bottom_part();
-        kb_place() kb_case_bottom(joiners = false);
+        kb_place() kb_case_bottom(joiners = false, fp_fill = false);
         one_piece_seam_fill();
         one_piece_front_corners();
         one_piece_plinth();
